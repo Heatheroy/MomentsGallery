@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.data/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.sqlite*
+*.db
+*.log
+*.tar*
+*.zip
+.test-*/
+.DS_Store

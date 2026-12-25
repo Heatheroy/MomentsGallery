@@ -1,0 +1,9 @@
+#mine .myCut{position:relative;min-width:0}
+#mine .myCut>button:first-child{width:100%;padding:19px 6px 4px;border-radius:12px}
+#mine .myCut .cutCorner{position:absolute;top:1px;display:grid;place-items:center;padding:0;min-width:0;width:27px;height:27px;font-size:19px;line-height:1;background:#fffdf6;color:#785943;border-radius:50%;box-shadow:0 1px 4px #57391324}
+#mine .cutCorner.cutDel{left:1px}
+#mine .cutCorner.cutStar{right:1px}
+#mine .cutStar[aria-pressed=true]{color:#b36a14}
+#cutBar{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:9px 0 0}
+#cutBar button{font-size:12px}
+@media(max-width:480px){#sticker #mine{grid-template-columns:repeat(3,minmax(0,1fr))}}

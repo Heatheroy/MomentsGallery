@@ -1,0 +1,14 @@
+.boundArt{max-height:min(21dvh,175px);max-width:76%;margin:2px auto 6px;box-shadow:0 5px 11px #372d2c44;transform:rotate(-3deg)}
+.boundActions,.deliveryPanel,.deliveryFields,.deliveryConfirm,.receiptList{display:grid;gap:9px;min-width:0}
+.deliveryActions,.deliveryFieldTitle,.receipt{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.deliveryActions button{flex:auto;font-size:14px;padding:4px}
+.deliveryUrl{font:13px/1.5 monospace;resize:none;word-break:break-all;width:100%}
+.deliverySlip{display:grid;gap:8px;padding:13px;background:#f6efd9;border:1px dashed #ceba97;border-radius:6px;overflow-wrap:anywhere}
+.deliveryStatus{font-size:13px;color:#844023}.deliveryStatus:empty{display:none}
+.deliveryPoster{display:grid;justify-items:center;gap:10px}
+.deliveryPoster>img{max-width:100%;height:min(42dvh,345px);object-fit:contain;box-shadow:0 3px 12px #46332a38}
+.deliveryStyles{display:grid;width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.deliveryChoice{display:grid;gap:2px;padding:4px 1px;min-width:0;font-size:12px;justify-items:center}
+.deliveryChoice img{width:36px;height:42px}.deliveryChoice[aria-pressed=true]{outline:2px solid var(--main);background:#e5efe6}
+.deliveryFields label{min-width:0}.deliveryFields textarea{resize:vertical}.receipt .grow{display:grid;justify-items:start;text-align:left;min-width:0;overflow-wrap:anywhere}
+@media(max-height:660px){.boundArt{max-height:14dvh}.boundActions{gap:5px}.deliveryPoster>img{height:32dvh}}
