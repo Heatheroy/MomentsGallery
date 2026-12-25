@@ -21,6 +21,16 @@ export async function browserTest(origin){
   await ready();
   await reader.goto(origin+'/receive');
   await reader.getByText(/链接不完整/).waitFor();
+  await author.waitForFunction(()=>document.querySelector('.brandBird')?.naturalWidth===180);
+  await reader.waitForFunction(()=>document.querySelector('#parcel main img')?.naturalWidth===180);
+  for (const page of [author,reader]) {
+   const icon=await page.locator('link[rel=icon]').evaluate(a=>a.href);
+   assert.equal(icon,origin+'/red-bird-64.png');
+   const res=await page.request.get(icon);
+   assert.equal(res.status(),200);
+   assert.equal(res.headers()['content-type'].split(';')[0],'image/png');
+  }
+  console.log('OK logo and favicon in editor and receiver');
   await author.click('#library');await author.getByText('从模板新建作品').click();
   const current=await author.evaluate(()=>({id:Edition.latest?.id,choice:Edition.choices().find(v=>v[1]==='书信')?.slice(0,3),count:Edition.choices().length}));
   const total=current.count?current.count+2:4;

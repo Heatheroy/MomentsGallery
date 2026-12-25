@@ -42,7 +42,7 @@ function include(name,file){
 }
 for(const f of readdirSync(folder,{withFileTypes:true})){
   if(f.name.startsWith('.'))continue;
-  if(!f.isFile()||!/^[-a-z0-9]+\.(?:js|css|html)$/.test(f.name))throw Error('Review public asset: '+f.name);
+  if(!f.isFile()||!/^(?:[-a-z0-9]+\.(?:js|css|html)|red-bird-(?:64|180)\.png)$/.test(f.name))throw Error('Review public asset: '+f.name);
   include(f.name,join(folder,f.name));
 }
 
