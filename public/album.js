@@ -472,7 +472,7 @@ function pick(i){
   tool('复制','copy','复制贴纸',()=>pasteCut(i));
  }
  if(i.type==='photo'){
-  tool('剪贴','cut','剪成贴纸',()=>cut(i.src,i));tool('取景',null,'取景和题字',()=>edit(i));tool('换图',null,'替换照片',()=>$('replacement').click());
+  tool('剪贴','cut','剪成贴纸',()=>cut(i.src,i));tool('编辑','pen','编辑照片与裁剪',()=>edit(i));tool('换图',null,'替换照片',()=>$('replacement').click());
  }else if(['text','note'].includes(i.type)||i.kind==='ticket')tool('编辑','pen','编辑文字',()=>edit(i));
  tool('','minus','缩小素材',()=>resizeItem(.9));tool('','plus','放大素材',()=>resizeItem(1.1));
  tool('','rotate','顺时针旋转',()=>change(()=>{i.r=(i.r+15)%360;bound(i)},true));
@@ -705,11 +705,11 @@ async function addImages(files,replace=null){
   change(()=>{
    if(replace){
     Object.assign(replace,{userPhoto:true,place:'',detail:'',lat:null,lng:null});
-    Object.assign(replace,{src:loaded[0].src,w0:loaded[0].w,h0:loaded[0].h,zoom:1,fx:.5,fy:.5});selected=replace;return
+    Object.assign(replace,{src:loaded[0].src,w0:loaded[0].w,h0:loaded[0].h,fitPhoto:true,zoom:1,fx:.5,fy:.5});J.fitPhoto(replace);selected=replace;return
    }
    let p=page();
    if(sideKey){
-    for(const a of loaded)J.appendPhoto(p,makePhoto(a),W,H,true);
+    for(const a of loaded)J.appendPhoto(p,{...makePhoto(a),fitPhoto:true},W,H,true);
     selected=p.items.at(-1);return
    }
    let first=untouched(p);
@@ -729,10 +729,10 @@ async function addImages(files,replace=null){
     }
     const batch=loaded.slice(pos,pos+photoLimit(p)-photos(p).length);
     if(first||(p.firstLayout&&!p.items.length&&p.plain&&!p.sheet)){
-     for(const a of batch)p.items.push({...makePhoto(a),userPhoto:true});
+     for(const a of batch)p.items.push({...makePhoto(a),fitPhoto:true,userPhoto:true});
      arrange(p);
     }else{
-     for(const a of batch)J.appendPhoto(p,{...makePhoto(a),userPhoto:true},W,H,false);
+     for(const a of batch)J.appendPhoto(p,{...makePhoto(a),fitPhoto:true,userPhoto:true},W,H,false);
      selected=p.items.at(-1)
     }
     pos+=batch.length;first=false
@@ -985,15 +985,39 @@ function titleEditor(preselect){
  if(isMap()){const h=page().anchors?.find(i=>i.role==='mapTitle');return h?writeEditor(h):viewAtlas()}
  const a=field('本页标题',page().title,Edition.titles.size?48:16),d=field('纪念日',page().date,null,0,'date');
  let {titleFont,titleSize,titleColor,titlePaper}=page();
- titlePaper=forced||titlePaper;
- const labels=Edition.titles.size?[Edition.picker(titlePaper,id=>titlePaper=id)]:[];
+ const original=page(),colors={},toneRow=el('div','titleInks'),headers=el('div','headerFields');
+ const greeting=field('页眉小字',original.salutation??(original.sheet?(titlePaper?'Dear you':''):Edition.box(original)&&!titlePaper?'':'Dear diary'),32);
+ greeting.input.id='headerText';greeting.input.placeholder='留空可隐藏';
+ headers.append(d.box,greeting.box);
+ const inkControls=[
+  ['salutationColor','页眉','#28483e'],['dateColor','日期','#ae5937'],
+  ['lineColor','下划线','#f3bc55'],['stampColor','印章','#ac422d']
+ ];
+ const inputs={};
+ for(const [prop,name,initial] of inkControls){
+  const label=el('label','',name),color=el('input');
+  color.type='color';color.value=original[prop]||initial;color.id=prop;
+  color.oninput=()=>{colors[prop]=color.value;if(prop==='salutationColor')greeting.input.style.color=color.value};
+  inputs[prop]=color;label.append(color);toneRow.append(label)
+ }
+ toneRow.append(button('恢复配色',()=>{for(const [prop,,initial] of inkControls){inputs[prop].value=initial;colors[prop]=undefined}greeting.input.style.color=''}));
+ const syncHeading=()=>{
+  const sheetOnly=original.sheet&&!titlePaper;
+  greeting.box.hidden=sheetOnly;headers.style.gridTemplateColumns=sheetOnly?'1fr':'';
+  inputs.salutationColor.parentElement.style.display=sheetOnly?'none':'';
+  inputs.lineColor.parentElement.style.display=original.sheet||titlePaper||Edition.box({...original,titlePaper})?'none':'';
+  inputs.stampColor.parentElement.style.display=original.items.some(i=>i.kind==='stamp')?'':'none'
+ };
+ syncHeading();
+ titlePaper=forced||titlePaper;syncHeading();
+ const labels=Edition.titles.size?[Edition.picker(titlePaper,id=>{titlePaper=id;syncHeading()})]:[];
  const ink=inkPicker(a.input,titleColor,value=>titleColor=value);
  const faces=typePicker(a.input,titleFont,id=>titleFont=id);
  const size=fontControl(titleSize||(page().sheet?59:71),86,n=>{titleSize=n;a.input.style.fontSize=clamp(n*.45,16,38)+'px'});
- modal('标题和日期',a.box,d.box,...labels,size,ink,faces,actions(()=>{
+ modal('标题和日期',a.box,headers,toneRow,...labels,size,ink,faces,actions(()=>{
   if(labels[0]?.hasAttribute('aria-busy'))return toast('标题纸正在载入');
   if(!a.val||!d.val)return toast('请写下标题并选择日期');
-  change(()=>{page().plain=false;page().titlePaper=titlePaper;page().title=a.val;page().date=d.val;page().titleFont=titleFont;page().titleSize=titleSize;page().titleColor=titleColor;page().titleEdited=true});close()
+  change(()=>{page().plain=false;page().titlePaper=titlePaper;page().title=a.val;page().date=d.val;page().titleFont=titleFont;page().titleSize=titleSize;page().titleColor=titleColor;Object.assign(page(),colors);if(!greeting.box.hidden)page().salutation=greeting.val;page().titleEdited=true});close()
  }));a.input.select()
 }
 $('rename').onclick=$('editPage').onclick=titleEditor;
@@ -1102,7 +1126,7 @@ function photoEditor(i){
  };
  const caption=fontControl(v.captionSize||Math.min(32,v.w*.069),64,n=>{v.captionSize=n;preview()});
  const ink=inkPicker(a.input,v.captionColor,value=>{v.captionColor=value;preview()});
- modal('调整照片',canvas,sliders,a.box,caption,ink,faces,opts,actions(()=>{change(()=>Object.assign(i,v,{caption:a.val,customTape:true}),true);close()}));preview()
+ modal('编辑照片',canvas,fine('放大并拖动照片即可裁剪，回到 100% 查看全图。'),sliders,a.box,caption,ink,faces,opts,actions(()=>{change(()=>Object.assign(i,v,{caption:a.val,customTape:true}),true);close()}));preview()
 }
 function blankLike(p){return {...blank(0,p.theme),titlePaper:p.titlePaper,editionInk:p.editionInk,paperId:p.paperId,sheet:!!p.sheet,otherStock:p.otherStock&&{...p.otherStock}}}
 function newPage(){

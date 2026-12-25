@@ -118,8 +118,8 @@
     for(let y=16;y<139;y+=5.5) for(const x of [0,440]) circle(c,x,y,1.55,'#000');
     c.restore();
   }
-  function stamp(c,{date}) {
-    const ink='#ac422d';
+  function stamp(c,{date,color}) {
+    const ink=color||'#ac422d';
     c.save();c.translate(91,91);c.lineCap='round';c.lineJoin='round';
     circle(c,0,0,86,null,ink,3);circle(c,0,0,80,null,ink,1);
     circle(c,0,0,59,null,ink,1.7);
@@ -272,7 +272,7 @@
       size:kind==='ticket'?Math.max(8,Math.min(60,info.size||42)):null,
       date:kind==='ticket'||kind==='stamp'?String(info?.date||'2026.08.12').slice(0,16):'',
       text:kind==='ticket'?Array.from(String(info?.text||'').trim()).slice(0,24).join(''):'',
-      color:(kind==='tape'||kind==='checks'||kind==='ticket')&&/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(info?.color)?info.color:''
+      color:(kind==='tape'||kind==='checks'||kind==='ticket'||kind==='stamp')&&/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(info?.color)?info.color:''
     };
     const key=JSON.stringify([kind,o]);
     let sheet=cache.get(key);

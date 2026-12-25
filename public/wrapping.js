@@ -754,7 +754,9 @@ function image(cv){
   layer.getContext('2d').drawImage(cv,0,0);cv=layer
  }
  return cv.toDataURL('image/webp',.94)}
-function render(options,theme,to='',from='',pageTitle='',overlay){
+function render(options,theme,_recipient,_sender,pageTitle='',overlay){
+ // Letter metadata stays inside. Only explicit cover layers are printed.
+ const to='',from='';
  const o=normalize(options),mode=o.mode,isBook=mode==='book',k=isBook?coverNo(o,theme):o.envelope;
  const rec=coverArt.get(designs[k][5])?.v,title=displayTitle(o,pageTitle);
  const pack=window.JournalPacks.find(p=>p.assets.some(a=>a.id===(isBook?o.coverId:o.envelopeId)));
@@ -806,7 +808,8 @@ function layout(opts,theme){
  return {w,h,title}
 }
 let last;
-function surface(opts,theme,to='',from=''){
+function surface(opts,theme){
+ const to='',from='';
  const o=normalize(opts),isBook=o.mode==='book',k=isBook?coverNo(o,theme):o.envelope;
  const ext=external.get(isBook?o.coverId:o.envelopeId),stamp=sealImages.get(o.seal);
  const key=JSON.stringify([k,o.mode,to,from,o.coverId,o.envelopeId,!!ext,envParts.has(o.envelopeId),o.seal,stamp instanceof HTMLCanvasElement,coverArt.size]);

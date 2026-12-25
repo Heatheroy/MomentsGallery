@@ -121,15 +121,16 @@
   if(t&&im){
    c.drawImage(im,x,y,w,h);c.translate(x,y);
    fit(c,t.title,p.title,face,p.titleSize||60,p.titleColor||t.ink,'600');
-   fit(c,t.date,date,'Georgia,serif',21,t.accent);
-   fit(c,t.salutation,p.sheet?'Dear you':'Dear diary','Georgia,serif',22,t.accent,'italic','right')
+   fit(c,t.date,date,'Georgia,serif',21,p.dateColor||t.accent);
+   fit(c,t.salutation,p.salutation??(p.sheet?'Dear you':'Dear diary'),'Georgia,serif',22,p.salutationColor||t.accent,'italic','right')
   }else if(p.sheet&&letters.has(p.paperId)){
    const l=letters.get(p.paperId);
    fit(c,l.title,p.title,face,p.titleSize||59,p.titleColor||p.editionInk||'#28483e','600');
-   fit(c,l.date,date,'Georgia,serif',26,p.editionInk||'#28483e','italic','right')
+   fit(c,l.date,date,'Georgia,serif',26,p.dateColor||p.editionInk||'#28483e','italic','right')
   }else if(papers.has(p.paperId)){
    fit(c,[x+20,y+50,w-40,h-50],p.title,face,p.titleSize||69,p.titleColor||p.editionInk||'#28483e','600');
-   fit(c,[x+22,y+8,w-44,37],date,'Georgia,serif',23,p.editionInk||'#28483e')
+   fit(c,[x+22,y+8,p.salutation?w*.5:w-44,37],date,'Georgia,serif',23,p.dateColor||p.editionInk||'#28483e');
+   if(p.salutation)fit(c,[x+w*.55,y+8,w*.45-22,37],p.salutation,'Georgia,serif',24,p.salutationColor||p.editionInk||'#28483e','italic','right')
   }else{c.restore();return false}
   c.restore();return true
  }

@@ -390,9 +390,9 @@
       find('.pr-credits div').textContent=gift.credits;
     }
     find('.pr-b-title').textContent = find('.pr-b-title').title = title;
-    find('.pr-to').textContent = '致 ' + to;
-    find('.pr-from').textContent = from ? from + ' 亲制' : '请亲启';
-    find('.pr-letter-title').textContent = '给 ' + to;
+    find('.pr-to').hidden = true;
+    find('.pr-from').hidden = true;
+    find('.pr-letter-title').textContent = to;
     find('.pr-message').textContent = message;
     el('signature').textContent = from;
     el('letter').hidden = !message;

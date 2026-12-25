@@ -368,7 +368,6 @@
     c=background;
     const located=rows.filter(r=>r.point).length;
     label(c,num(located)+' 枚图钉   /   '+num(rows.length)+' 段回忆',81,913,26,ink,hand,490);
-    label(c,'示意地图 · Natural Earth',738,951,18,tan,song,365,'right');
     label(c,'足迹簿',861,116,53,ink,hand,387,'left',700);
     label(c,'NO. '+num(offset+1)+' — '+num(offset+rows.length),1505,113,22,rust,mono,280,'right',600);
     rect(c,861,167,641,2,0,'#875c3952');

@@ -79,9 +79,7 @@ function mount(container,initialId,onPick,getText=()=> '') {
  plain.setAttribute('aria-label','恢复默认字体');
  const zh=button('','中文 '+list.filter(i=>i.lang==='zh').length,()=>switchLang('zh'));
  const en=button('','英文 '+list.filter(i=>i.lang==='en').length,()=>switchLang('en'));
- const script=button('lt-script','花体',()=>switchLang('script'));
- script.setAttribute('aria-label','筛选英文花体');
- tabs.append(tag('b','','字体'),zh,en,script,plain);
+ tabs.append(tag('b','','字体'),zh,en,plain);
  grid.setAttribute('role','group');grid.setAttribute('aria-label','可选字体');
  const footer=attribution();
  foot.append(note,footer);
@@ -119,14 +117,11 @@ function mount(container,initialId,onPick,getText=()=> '') {
   if(face?.lang==='en'&&getText()&&!/[a-z0-9]/i.test(getText()))note.textContent='英文款用于字母与数字';
  }
  function switchLang(next) {
-  const floral=next==='script';
-  lang=floral?'en':next;
+  lang=next;
   zh.setAttribute('aria-pressed',String(next==='zh'));
   en.setAttribute('aria-pressed',String(next==='en'));
-  script.setAttribute('aria-pressed',String(floral));
   grid.replaceChildren();
-  const choices=list.filter(item=>item.lang===lang&&(!floral||calligraphy.has(item.id)));
-  if(floral) choices.sort((a,b)=>Number(b.id>='e31')-Number(a.id>='e31'));
+  const choices=list.filter(item=>item.lang===lang);
   for(const item of choices){
    const b=button('lt-choice',null,()=>select(item.id));
    const mark=tag('span','lt-sample',lang==='zh'?'拾光手帐':'Dear May');

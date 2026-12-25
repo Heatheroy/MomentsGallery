@@ -29,7 +29,11 @@ export async function browserTest(origin){
   const [key,,title]=current.choice||['winter-letter','书信','雪停前'];
   await author.click('[data-template="'+key+'"]');await ready();
   assert((await author.innerText('#name')).includes(title));
-  await author.click('#gift');await author.click('#pack');await author.click('#createGiftUrl');
+  await author.click('#gift');
+  await author.fill('#to','Sam');
+  await author.fill('#from','Alex');
+  await author.fill('#message','Dear Sam, happy new year!');
+  await author.click('#pack');await author.click('#createGiftUrl');
   await author.waitForSelector('.deliveryUrl');
   const link=await author.locator('.deliveryUrl').inputValue();
   assert(link.startsWith(origin+'/receive#'));
@@ -44,6 +48,9 @@ export async function browserTest(origin){
   assert(await reader.locator('.pr-leaf').first().evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m22<0.95));
 
   assert((await reader.title()).includes(title));
+  assert.equal(await reader.locator('.pr-letter-title').textContent(),'Sam');
+  assert.equal(await reader.locator('.pr-message').textContent(),'Dear Sam, happy new year!');
+  console.log('OK recipient name without prefix, separate personal note');
   await author.locator('.deliveryActions').getByText('返回').click();
   await author.getByText('撤回链接').click();
   const removed=author.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().includes('/api/gift'));

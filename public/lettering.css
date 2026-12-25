@@ -33,3 +33,26 @@
 .lt-credits a {color:var(--main,#18554e)}
 @media(max-width:370px){.lt-tabs button{font-size:12px;padding-inline:8px}.lt-tabs .lt-reset{padding-inline:4px}.lt-sample{font-size:21px}.lt-choice[data-font^=e] .lt-sample{font-size:17px}.lt-choice[data-font=e27] .lt-sample{font-size:11px}}
 @media(max-width:340px){.lt-tabs{gap:4px}.lt-tabs button{padding-inline:6px}.lt-grid .lt-choice:is([data-font=e41],[data-font=e47]) .lt-sample{font-size:14px}}
+
+/* More specimen rows and a compact palette, with the same 32 colours. */
+#sheet:has(.lt-picker){width:min(94vw,610px);max-height:92dvh}
+#sheet .lt-grid{max-height:clamp(220px,39dvh,390px);grid-template-columns:repeat(3,minmax(0,1fr));align-content:start}
+#sheet .lt-choice{min-height:78px}
+#sheet .lt-choice[data-font^=z] .lt-sample{font-size:26px}
+#sheet .inkPalette .inkGrid{grid-template-columns:repeat(16,minmax(0,1fr));margin:0}
+#sheet .inkPalette .inkGrid button{height:29px}
+#sheet .inkPalette .inkGrid button:before{width:18px;height:18px}
+#sheet .titleInks{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#sheet .titleInks label{display:flex;gap:5px;align-items:center;font-size:13px}
+#sheet .titleInks input[type=color]{width:34px;height:31px;padding:2px;cursor:pointer}
+#sheet .titleInks button{font-size:12px;padding:4px 7px;min-height:30px}
+#sheet .headerFields{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+#sheet .headerFields>*{min-width:0}
+#sheet .headerFields input{max-width:100%;min-width:0}
+@media(max-width:540px){
+ #sheet .lt-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:clamp(206px,37dvh,330px)}
+ #sheet .lt-choice{min-height:70px}
+ #sheet .inkPalette .inkGrid{grid-template-columns:repeat(11,minmax(0,1fr))}
+ #sheet .inkPalette .inkGrid button{height:27px}
+ #sheet .inkPalette .inkGrid button:before{width:16px;height:16px}
+}

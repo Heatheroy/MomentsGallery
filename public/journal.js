@@ -276,14 +276,27 @@ function photoRect(i){
 }
 function crop(c,i,d){
  const im=cache.get(i.src);if(!im)return;
+ // Legacy photos keep their original crop. New imports start uncropped.
+ if(i.fitPhoto && (i.zoom||1)===1){
+  const k=Math.min(d.w/im.width,d.h/im.height),w=im.width*k,h=im.height*k;
+  d={x:d.x+(d.w-w)/2,y:d.y+(d.h-h)/2,w,h}
+ }
  const k=Math.max(d.w/im.width,d.h/im.height)*(i.zoom||1),sw=d.w/k,sh=d.h/k;
  c.save();if(i.mirror){c.translate(2*d.x+d.w,0);c.scale(-1,1)}
  c.drawImage(im,(im.width-sw)*(i.fx??.5),(im.height-sh)*(i.fy??.5),sw,sh,d.x,d.y,d.w,d.h);c.restore()
 }
 function cropResult(i,side=1250){
  const d=photoRect(i),a=side/Math.max(d.w,d.h);
- const c=layer(d.w*a,d.h*a);crop(c,i,{x:0,y:0,w:c.canvas.width,h:c.canvas.height});
+ const c=layer(d.w*a,d.h*a);if(i.fitPhoto)fill(c,'#fffdf6',0,0,c.canvas.width,c.canvas.height);crop(c,i,{x:0,y:0,w:c.canvas.width,h:c.canvas.height});
  return c.canvas.toDataURL('image/jpeg',.92)
+}
+// Shrink the paper frame within its layout slot to the native image ratio.
+function fitPhoto(i){
+ if(!i.fitPhoto||i.zoom!==1||!i.w0||!i.h0)return i;
+ const ratio=i.w0/i.h0,b=i.frame==='bare'?0:.072;
+ const outer=ratio>=1?ratio*(1-b)+b:ratio/(1-b+b*ratio);
+ if(i.w/i.h>outer)i.w=i.h*outer;else i.h=i.w/outer;
+ return i
 }
 function photo(c,i,theme){
  const {w,h}=i,d=photoRect(i);
@@ -321,9 +334,9 @@ function item(c,i,p){
   if(im){shadow(c,i.paper?3:6,i.paper?3:5,'#32240745',1);c.drawImage(im,0,0,w,h)}
  }
  if(i.type==='deco'){
-  if(nightTheme(p.theme)&&['stamp','heart'].includes(i.kind))c.filter='brightness(1.8) saturate(.78)';
+  if(nightTheme(p.theme)&&!(i.kind==='stamp'&&p.stampColor)&&['stamp','heart'].includes(i.kind))c.filter='brightness(1.8) saturate(.78)';
   if(!['stamp','heart','stars','checks','tape'].includes(i.kind))shadow(c,5,4,'#30190638',1);
-  bit(c,i.kind,w,h,{text:i.text,size:i.kind==='ticket'&&i.size?i.size*440/w:undefined,face:i.fontId?typeface(i.fontId):null,date:p.date.replaceAll('-','.'),color:i.color})
+  bit(c,i.kind,w,h,{text:i.text,size:i.kind==='ticket'&&i.size?i.size*440/w:undefined,face:i.fontId?typeface(i.fontId):null,date:p.date.replaceAll('-','.'),color:i.kind==='stamp'?p.stampColor||i.color:i.color})
  }
  if(i.type==='note')Papery.note(c,{...i,face:typeface(i.fontId,i.face||font)},style,{shadow,linear,fill,path,grain,write,bit,font});
  if(i.type==='text'&&!(i.role==='coverTitle'&&Edition.cover(c,i,typeface(i.fontId,i.face||font)))){
@@ -349,15 +362,15 @@ function heading(c,p,pageIndex,part='all'){
  const [,paper,ink]=palettes[p.theme];
  if(part!=='numbers'&&!Edition.heading(c,p,typeface(p.titleFont))){
  c.save();c.translate(89,85);
- c.fillStyle=nightTheme(p.theme)?'#efc480':p.theme===4?'#803e26':'#ae5937';c.font='600 22px Menlo,monospace';c.letterSpacing='2px';
+ c.fillStyle=p.dateColor||(nightTheme(p.theme)?'#efc480':p.theme===4?'#803e26':'#ae5937');c.font='600 22px Menlo,monospace';c.letterSpacing='2px';
  c.fillText(p.date.replaceAll('-',' . '),0,12);c.letterSpacing='0px';
- c.fillStyle=ink;c.font='italic 36px "Snell Roundhand","Brush Script MT",cursive';
- c.textAlign='right';c.fillText('Dear diary',487,15,230);
+ c.fillStyle=p.salutationColor||ink;c.font='italic 36px "Snell Roundhand","Brush Script MT",cursive';
+ c.textAlign='right';c.fillText(p.salutation??'Dear diary',487,15,230);
  const title=p.title||'今天的故事';
  c.textAlign='left';c.font=(p.titleFont?'400':'bold')+' '+(p.titleSize||71)+'px '+typeface(p.titleFont);
  const n=Math.min(c.measureText(title).width,492);
  c.save();c.translate(0,104);c.scale(n/340,1);
- path(c,'M1 7 Q130 -5 345 10 M24 13 Q181 6 322 15',null,'#f3bc5580',9);c.restore();
+ path(c,'M1 7 Q130 -5 345 10 M24 13 Q181 6 322 15',null,p.lineColor||'#f3bc5580',9);c.restore();
  c.fillStyle=p.titleColor||ink;c.fillText(title,0,97,493);c.restore();
  }
  if(part==='title')return;
@@ -391,7 +404,7 @@ function letter(canvas,p,n,scale){
  if(!Edition.heading(c,p,typeface(p.titleFont))){
  c.fillStyle=p.titleColor||palettes[p.theme][2];c.font='bold '+(p.titleSize||59)+'px '+typeface(p.titleFont);
  c.fillText(p.title||'',85,148,605);c.fillStyle=palettes[p.theme][2];
- c.font='italic 26px Georgia,serif';c.textAlign='right';c.fillText(p.date.replaceAll('-',' . '),906,140,208)}
+ c.fillStyle=p.dateColor||palettes[p.theme][2];c.font='italic 26px Georgia,serif';c.textAlign='right';c.fillText(p.date.replaceAll('-',' . '),906,140,208)}
  c.textAlign='center';c.font='italic 24px Georgia,serif';c.fillText('—  '+String(n+1).padStart(2,'0')+'  —',500,1435)}
  for(const i of p.items)item(c,i,p);
  return canvas
@@ -432,7 +445,7 @@ function layout(p,which=p.layout){
  const place=(j,x,y,w,h,r,tape='none',backing=false)=>{
   const i=photos[j];if(!i)return;
   const value={...i,x,y,w,h,r,tape:i.customTape?i.tape:tape,backing,sequence:which===0&&n>1&&!reserved&&!p.demo?j+1:0};
-  A.push(value)
+  A.push(fitPhoto(value))
  };
  const leftPortrait=photos[0]?.h0>photos[0]?.w0;
  const compact=n>3&&!reserved;
@@ -575,7 +588,7 @@ function pop(p,n){
    layers.unshift({src:head.canvas.toDataURL('image/png'),x:x+w/2,y:y+h/2,w,h,r:0,type:'title'})
   }else if(p.sheet){
    const h=layer(1760,240);h.scale(2,2);h.fillStyle=p.titleColor||palettes[p.theme][2];h.font='bold '+(p.titleSize||59)+'px '+typeface(p.titleFont);h.fillText(p.title||'',25,80,605);h.fillStyle=palettes[p.theme][2];
-   h.font='italic 26px Georgia,serif';h.textAlign='right';h.fillText(p.date.replaceAll('-',' . '),846,72,208);
+   h.fillStyle=p.dateColor||palettes[p.theme][2];h.font='italic 26px Georgia,serif';h.textAlign='right';h.fillText(p.date.replaceAll('-',' . '),846,72,208);
    layers.unshift({src:h.canvas.toDataURL(),x:500,y:128,w:880,h:120,r:0,type:'title'})
   }else layers.unshift({src:tag.canvas.toDataURL('image/png'),x:335,y:141,w:548,h:178,r:0,type:'title'})
  }
@@ -628,7 +641,7 @@ function appendPhoto(p,item,width,height,outer){
   if(best.cost<.004)break
  }
  const {x,y,w:placedW,h:placedH}=best;
- p.items.push(Object.assign(item,{x,y,w:placedW,h:placedH,r:0}))
+ p.items.push(fitPhoto(Object.assign(item,{x,y,w:placedW,h:placedH,r:0})))
 }
-window.Journal={appendPhoto,lines,sheetSample,sheetBase,item,frame,framed,noteKit:{shadow,linear,fill,path,grain,write,bit,font},asSeen,pop,paperSample,paintPhoto(c,i,t){c.translate(i.x-i.w/2,i.y-i.h/2);photo(c,i,t)},W,H,init,load,ready,trim,spread,layer,render,palettes,shapes,sizes,bit,deco,photoRect,cropResult,layout,page,today,font,serif};
+window.Journal={fitPhoto,appendPhoto,lines,sheetSample,sheetBase,item,frame,framed,noteKit:{shadow,linear,fill,path,grain,write,bit,font},asSeen,pop,paperSample,paintPhoto(c,i,t){c.translate(i.x-i.w/2,i.y-i.h/2);photo(c,i,t)},W,H,init,load,ready,trim,spread,layer,render,palettes,shapes,sizes,bit,deco,photoRect,cropResult,layout,page,today,font,serif};
 })();
