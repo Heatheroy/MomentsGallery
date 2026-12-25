@@ -291,11 +291,22 @@ function cropResult(i,side=1250){
  return c.canvas.toDataURL('image/jpeg',.92)
 }
 // Shrink the paper frame within its layout slot to the native image ratio.
-function fitPhoto(i){
+function fitPhoto(i,newLayout=false){
+ // A new layout assigns its own slot, even when the image is cropped.
+ if(newLayout)delete i.photoSlot;
  if(!i.fitPhoto||i.zoom!==1||!i.w0||!i.h0)return i;
+ // Fit replacements into the original slot, scaled with the user's resize.
+ // Fitting inside the last photo would compound the shrink on every swap.
+ const slot=i.photoSlot;
+ if(slot&&[slot.w,slot.h,slot.fw,slot.fh].every(v=>Number.isFinite(v)&&v>0)){
+  const scale=Math.min(i.w/slot.fw,i.h/slot.fh);
+  i.w=slot.w*scale;i.h=slot.h*scale
+ }
+ const {w,h}=i;
  const ratio=i.w0/i.h0,b=i.frame==='bare'?0:.072;
  const outer=ratio>=1?ratio*(1-b)+b:ratio/(1-b+b*ratio);
  if(i.w/i.h>outer)i.w=i.h*outer;else i.h=i.w/outer;
+ i.photoSlot={w,h,fw:i.w,fh:i.h};
  return i
 }
 function photo(c,i,theme){
@@ -445,7 +456,7 @@ function layout(p,which=p.layout){
  const place=(j,x,y,w,h,r,tape='none',backing=false)=>{
   const i=photos[j];if(!i)return;
   const value={...i,x,y,w,h,r,tape:i.customTape?i.tape:tape,backing,sequence:which===0&&n>1&&!reserved&&!p.demo?j+1:0};
-  A.push(fitPhoto(value))
+  A.push(fitPhoto(value,true))
  };
  const leftPortrait=photos[0]?.h0>photos[0]?.w0;
  const compact=n>3&&!reserved;
@@ -641,7 +652,7 @@ function appendPhoto(p,item,width,height,outer){
   if(best.cost<.004)break
  }
  const {x,y,w:placedW,h:placedH}=best;
- p.items.push(fitPhoto(Object.assign(item,{x,y,w:placedW,h:placedH,r:0})))
+ p.items.push(fitPhoto(Object.assign(item,{x,y,w:placedW,h:placedH,r:0}),true))
 }
 window.Journal={fitPhoto,appendPhoto,lines,sheetSample,sheetBase,item,frame,framed,noteKit:{shadow,linear,fill,path,grain,write,bit,font},asSeen,pop,paperSample,paintPhoto(c,i,t){c.translate(i.x-i.w/2,i.y-i.h/2);photo(c,i,t)},W,H,init,load,ready,trim,spread,layer,render,palettes,shapes,sizes,bit,deco,photoRect,cropResult,layout,page,today,font,serif};
 })();

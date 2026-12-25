@@ -19,6 +19,26 @@ export async function browserTest(origin){
   await author.goto(origin+'/studio');
   const ready=()=>author.waitForSelector('#veil',{state:'hidden'});
   await ready();
+  const swaps=await author.evaluate(()=>{
+   const picture={fitPhoto:true,zoom:1,w:640,h:480,w0:220,h0:800};
+   const size=()=>[picture.w,picture.h].map(n=>Math.round(n*100));
+   const swap=()=>{[picture.w0,picture.h0]=[picture.h0,picture.w0];Journal.fitPhoto(picture);return size()};
+   Journal.fitPhoto(picture,true);
+   const vertical=size(),horizontal=swap();
+   Object.assign(picture,JSON.parse(JSON.stringify(picture)));
+   const again=swap();
+   picture.w/=2;picture.h/=2;
+   const smaller=swap();
+   Object.assign(picture,{w:310,h:300});
+   Journal.fitPhoto(picture,true);
+   return {vertical,horizontal,again,smaller,reset:size()}
+  });
+  assert.deepEqual(swaps.vertical,swaps.again);
+  assert.equal(swaps.horizontal[0],64000);
+  assert.equal(swaps.smaller[0],32000);
+  assert.equal(swaps.reset[0],31000);
+  console.log('OK photo swaps retain layout space across portrait, landscape, resize and reflow');
+
   await reader.goto(origin+'/receive');
   await reader.getByText(/链接不完整/).waitFor();
   await author.waitForFunction(()=>document.querySelector('.brandBird')?.naturalWidth===180);
