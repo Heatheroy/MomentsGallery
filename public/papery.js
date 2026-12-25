@@ -157,6 +157,7 @@ function paper(c,theme,side){
  c.restore()
 }
 function note(c,i,style,helpers){
+ if(i.memoId&&Edition.memo(c,i,helpers.write))return;
  const {shadow,linear,fill,path,grain,write,bit,font}=helpers,{w,h}=i,n=Number.isInteger(i.noteStyle)&&notes[i.noteStyle]?i.noteStyle:0;
  const color=noteColor(i,style);
  const copy=(x,y,width,height,ink,size=.07)=>{

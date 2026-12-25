@@ -1,9 +1,11 @@
+import {gzipSync} from 'node:zlib';
 // Bundle only the Node application and explicitly selected browser assets.
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { readdirSync, readFileSync, mkdirSync, writeFileSync, copyFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import edition from './tools/edition.cjs';
 import { build } from 'esbuild';
 
 const src=fileURLToPath(new URL('.',import.meta.url));
@@ -43,6 +45,31 @@ for(const f of readdirSync(folder,{withFileTypes:true})){
   if(!f.isFile()||!/^[-a-z0-9]+\.(?:js|css|html)$/.test(f.name))throw Error('Review public asset: '+f.name);
   include(f.name,join(folder,f.name));
 }
+
+// Local packages are optional. Only include validated files listed in the two indexes.
+const installed=join(src,'web'),extra=join(installed,'pack-index.js'),dest=join(output,'public');
+if(existsSync(extra)){
+ const packs=JSON.parse(readFileSync(extra,'utf8').trim().replace(/^window\.JournalPacks=/,'').replace(/;$/,''));
+ for(const pack of packs){
+  if(pack.packId==='moments-demo')throw Error('Reserved package name');
+  for(const a of pack.assets)for(const [field,file] of [['src',a.file],['thumb',a.preview]]){
+   if(!file)continue;
+   const name='packs/'+pack.packId+'/'+file;
+   if(!/^packs\/[a-z0-9-]+\/[a-z]+\/[a-z0-9-]+\.(webp|png)$/.test(name))throw Error('Invalid pack path');
+   const bytes=Buffer.from(a[field].split(',')[1],'base64');
+   const filePath=join(dest,name);
+   mkdirSync(join(filePath,'..'),{recursive:true});writeFileSync(filePath,bytes);
+   manifest[name]={size:bytes.length,etag:'"'+sha(bytes)+'"'};a[field]=name
+  }
+ }
+ const script=join(dest,'pack-index.js');
+ writeFileSync(script,readFileSync(script,'utf8')+'\nwindow.JournalPacks.push(...'+JSON.stringify(packs).replace(/</g,'\\u003c')+');\n');
+ include('pack-index.js',script)
+}
+if(existsSync(join(installed,'edition-index.js'))){
+ edition.copy(installed,dest);
+ for(const name of ['edition-index.js',...Object.keys(edition.index(installed).files)])include(name,join(dest,name))
+}
 const vendor=join(src,'node_modules');
 include('identity/auth0-spa-2.32.0.js',join(vendor,'@auth0/auth0-spa-js/dist/auth0-spa-js.production.esm.js'));
 include('qrcode.js',join(vendor,'qrcode-generator/qrcode.js'));
@@ -58,6 +85,15 @@ for(const k of ['studio.html','receive.html','album.js','pack-index.js','account
 }
 if(routes.includes('favorites')&&!migrations.some(f=>f.startsWith('0003_')))throw Error('Missing favorites migration 0003');
 
+// Negotiate compression only for public files. API responses never enter this cache.
+for(const [name,entry] of Object.entries(manifest)){
+ if(entry.size<1024||!/\.(?:m?js|css|html|svg|json|txt)$/i.test(name))continue;
+ const bytes=gzipSync(readFileSync(join(output,'public',name)),{level:7});
+ if(bytes.length>=entry.size)continue;
+ const file=join(output,'gzip',name);
+ mkdirSync(join(file,'..'),{recursive:true});writeFileSync(file,bytes);
+ entry.gzip={size:bytes.length,etag:'"'+sha(bytes)+'"'};
+}
 writeFileSync(join(output,'static.json'),JSON.stringify(manifest));
 const details={routes,migrations,files:Object.keys(manifest).length,server:sha(readFileSync(join(output,'server.mjs'))),assets:sha(JSON.stringify(manifest))};
 writeFileSync(join(output,'release.json'),JSON.stringify(details,null,2));

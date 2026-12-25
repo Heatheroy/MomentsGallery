@@ -1,4 +1,4 @@
-// This edition accepts only recordings explicitly imported by the author.
+// A self-hosting author can supply a local catalogue of licensed recordings.
 // No bundled songs or remote audio sources.
 (() => {
  'use strict';
@@ -33,5 +33,11 @@
    audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)
   }
  }
- window.Music=Object.freeze({catalog:Object.freeze({}),valid,read})
+ const catalog=Object.create(null);
+ for(const [key,item] of Object.entries(window.MomentsTracks||{})){
+  if(!/^[a-z][a-z0-9-]*$/.test(key)||['none','mp3'].includes(key)||!valid(item?.data)||
+     typeof item.title!=='string'||!item.title.trim()||!(item.duration>0&&Number.isFinite(item.duration)))throw Error('Invalid local track '+key);
+  catalog[key]=Object.freeze({style:'配乐',instrumentName:'录音',...item})
+ }
+ window.Music=Object.freeze({catalog:Object.freeze(catalog),valid,read})
 })();

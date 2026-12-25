@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#faf8f3">
 <meta name="referrer" content="no-referrer">
-<title>拾光画匣 · 拼贴手帐</title>
+<title>拾光画匣 · 手帐与书信</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%2314524d'/%3E%3Cpath d='M16 4Q16 16 28 16Q16 16 16 28Q16 16 4 16Q16 16 16 4' fill='%23ffda8c'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="album.css">
 <link rel="stylesheet" href="atelier.css">
@@ -30,7 +30,7 @@
 </header>
 <div class="work">
 <aside class="materials">
- <nav id="tabs" aria-label="手帐工具">
+ <nav id="tabs" aria-label="创作工具">
   <button data-tab="packaging" data-i="gift">包装</button><button data-tab="photo" data-i="photo">照片</button><button data-tab="sticker" data-i="flower">贴纸</button><button data-tab="text" data-i="text">文字</button><button data-tab="pen" data-i="pen">画笔</button>
   <button data-tab="soundtrack"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18V6l12-3v13M8 10l12-3M8 18a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0M20 16a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0"/></svg>配乐</button>
 
@@ -60,7 +60,7 @@
   <button class="link" id="credit">素材出处和授权</button>
  </section>
  <section id="text" hidden>
-  <div class="panelhead"><h3>手帐文字</h3><small>中英文系统字体</small></div>
+  <div class="panelhead"><h3>文字与便签</h3><small id="faceCount">中英文系统字体</small></div>
   <button id="editPage" class="rowBtn" data-i="date">标题和日期</button>
   <button id="addNote" class="rowBtn" data-i="note">贴一张便签</button>
   <button id="addText" class="rowBtn" data-i="text">写一行字</button>
@@ -74,7 +74,7 @@
  <label class="range">粗细<input type="range" min="3" max="32" id="lineSize" value="7"><output id="lineOut">7 px</output></label>
  <label class="range">不透明度<input type="range" min="1" max="100" step="1" value="100" id="penOpacity" aria-label="画笔不透明度"><output id="opacityOut">100%</output></label>
  <canvas id="penSample" width="520" height="88" aria-label="当前笔刷预览"></canvas>
- <p class="fine">直接在手帐上画线。画完点「完成」，每一笔都可以单独移动、缩放或删除。</p>
+ <p class="fine">直接在作品上画线。画完点「完成」，每一笔都可以单独移动、缩放或删除。</p>
  <button id="endPen" class="main add" data-i="check">完成</button></section>
  <section id="soundtrack" hidden>
   <div class="recordCard">
@@ -89,6 +89,7 @@
    <button id="importTune" class="bordered" data-i="upload">上传 MP3</button>
    <button id="musicChoice" class="bordered" data-i="pages">管理配乐</button>
   </div>
+  <div id="trackList" aria-label="作品曲目"></div>
   <p class="fine">可以添加自己的录音，或已获授权的音乐。请选择 16 MB 以内的 MP3 文件。</p>
   <p class="fine">选用的音频会随礼物送出。移除音频后再保存，可从当前草稿中删除这段录音。</p>
  </section>
@@ -97,7 +98,7 @@
 </aside>
 <section class="desk">
  <div class="toptools">
-  <button id="rename" title="修改手帐标题和日期"><b id="name"></b><span data-i="rename"></span></button>
+  <button id="rename" title="修改作品标题和日期"><b id="name"></b><span data-i="rename"></span></button>
   <button id="pages" data-i="pages" title="管理内页"><span id="count"></span></button>
   <span class="grow"></span>
   <button id="allAssets" data-i="shelf" aria-haspopup="dialog">素材库</button>
@@ -106,13 +107,13 @@
    <section id="deskPalette" aria-label="桌面底色" hidden>
     <div class="panelhead"><h3>桌面底色</h3><button id="deskToneClose" data-i="close" title="收起色卡"></button></div>
     <div id="deskSwatches" role="group" aria-label="选择桌面底色"></div>
-    <small>只改变工作台，不会印在手帐里。</small>
+    <small>只改变工作台，不会印在作品里。</small>
    </section>
   </div>
  </div>
  <div id="stage">
   <div id="mat"><div id="wrap">
-   <canvas width="1600" height="1050" id="spread" tabindex="0" aria-label="拼贴手帐。点选或拖动内容，用方向键微调位置，按回车编辑。"></canvas>
+   <canvas width="1600" height="1050" id="spread" tabindex="0" aria-label="拼贴作品。点选或拖动内容，用方向键微调位置，按回车编辑。"></canvas>
    <div id="selection" hidden><button id="mirror" title="水平镜像" data-i="mirror" aria-pressed="false"></button><button id="removeItem" title="删除素材" data-i="trash"></button><button id="spin" title="拖动旋转" data-i="rotate"></button><button id="resize" title="拖动改变大小" data-i="resize"></button></div>
   </div></div>
  </div>
@@ -122,7 +123,7 @@
   <div class="historyTools">
    <button id="undo" data-i="undo" title="撤销"></button><button id="redo" data-i="redo" title="重做"></button>
   </div>
-  <div class="binder" role="group" aria-label="手帐页面">
+  <div class="binder" role="group" aria-label="作品页面">
    <button id="coverPage" class="endPage" title="封面"><canvas width="120" height="158" aria-hidden="true"></canvas><span>封面</span></button>
    <div id="thumbs"></div>
    <button id="newPage" data-i="plus" title="添加一页"></button>
@@ -143,7 +144,7 @@
 </dialog>
 <div id="reader" hidden><div id="host"></div><button id="exit" data-i="close">返回编辑</button></div>
 <div id="notice" role="status" hidden></div>
-<div id="veil" role="status">正在打开手帐…</div>
+<div id="veil" role="status">正在打开画匣…</div>
 <input type="file" id="mp3" accept=".mp3,audio/mpeg" hidden>
 <input id="person" type="file" accept="image/*" hidden>
 <input id="cutter" type="file" accept="image/*" hidden>
@@ -153,6 +154,8 @@
 <script src="brushes.js"></script>
 <script src="atlas.js"></script>
 <script src="pack-index.js"></script>
+<script src="edition-index.js"></script>
+<script src="edition.js"></script>
 <script src="collection.js"></script>
 <script src="cabinet.js"></script>
 <script src="qrcode.js"></script><script src="accounts.js"></script>

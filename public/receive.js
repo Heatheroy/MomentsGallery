@@ -1,5 +1,8 @@
 (async()=>{
  'use strict';
+ // Two gift links can differ only in the fragment. A same-tab navigation
+ // must discard the previous reader and its decrypted content.
+ window.addEventListener('hashchange',()=>window.location.reload(),{once:true});
  const host=document.getElementById('parcel');
  try{
   const m=/^#([0-9a-f]{64})\.([0-9a-f]{64})$/.exec(location.hash);
@@ -12,7 +15,7 @@
   const k=await crypto.subtle.importKey('raw',key,'AES-GCM',false,['decrypt']);
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},k,bytes.subarray(12));
   const data=await GiftCodec.unpack(raw);
-  if(!data?.pages?.length)throw Error('未找到手帐页面。');
+  if(!data?.pages?.length)throw Error('未找到作品页面。');
   Parcel.mount(host,data);document.title='拾光画匣 · '+String(data.title||'收到一份礼物').slice(0,50);
   host.querySelector('main')?.remove()
  }catch(e){

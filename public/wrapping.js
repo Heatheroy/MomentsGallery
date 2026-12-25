@@ -54,7 +54,7 @@ async function sealReady(k,priority){
  }
  return sealImages.get(k)
 }
-const titleLimit=32;
+const titleLimit=48;
 const cleanTitle=s=>typeof s==='string'?Array.from(s.replace(/[\r\n\t]/g,' ')).slice(0,titleLimit).join(''):'';
 function normalize(o){
  const opt=k=>Number.isInteger(o?.[k])&&o[k]>=0&&o[k]<names[k].length?o[k]:k==='envelope'?0:null;
@@ -68,6 +68,7 @@ async function prepare(options){
  const a=extra.find(v=>v.id===id);
  if(id&&!a)throw Error('未找到对应的装帧素材，请重新选择。');
  await Promise.all([
+  Edition.envelopes.has(id)?loadParts(id):null,
   a?loadExtra(a,'high').catch(()=>{throw Error((book?'书皮':'信封')+'未加载成功，请重试。')}):ready,
   book?null:sealReady(o.seal,'high').catch(()=>{throw Error('火漆未加载成功，请重试。')})
  ])
@@ -79,7 +80,7 @@ function warm(a){
 }
 function displayTitle(options,pageTitle=''){
  const o=normalize(options);
- return given(o[o.mode+'Title'],given(cleanTitle(pageTitle),'拾光手帐'))
+ return given(o[o.mode+'Title'],given(cleanTitle(pageTitle),'拾光作品'))
 }
 const coverNo=(o,t)=>o.cover??(Number.isInteger(t)&&t>=0&&t<names.cover.length?t:0);
 const el=(t,k,s)=>{const e=document.createElement(t);if(k)e.className=k;if(s)e.textContent=s;return e};
@@ -746,7 +747,13 @@ function letter(k,stamp,title,to,from,z,layers=false){
  }
  return {cv:b.canvas,parts}
 }
-function image(cv){return cv.toDataURL('image/webp',.94)}
+function image(cv){
+ if(!cv.toDataURL){
+  const layer=document.createElement('canvas');
+  layer.width=cv.naturalWidth||cv.width;layer.height=cv.naturalHeight||cv.height;
+  layer.getContext('2d').drawImage(cv,0,0);cv=layer
+ }
+ return cv.toDataURL('image/webp',.94)}
 function render(options,theme,to='',from='',pageTitle='',overlay){
  const o=normalize(options),mode=o.mode,isBook=mode==='book',k=isBook?coverNo(o,theme):o.envelope;
  const rec=coverArt.get(designs[k][5])?.v,title=displayTitle(o,pageTitle);
@@ -762,7 +769,7 @@ function render(options,theme,to='',from='',pageTitle='',overlay){
   const clip=new Path2D('M0 0H1200V5L641 389Q600 417 559 389L0 5Z');
   f.clip(clip);f.drawImage(overlay,0,0);b.save();b.beginPath();b.rect(0,0,1200,700);
   const inv=new Path2D();inv.rect(0,0,1200,700);inv.addPath(clip);b.clip(inv,'evenodd');b.drawImage(overlay,0,0);b.restore();
-  return {mode,title,image:image(c.canvas),base:image(b.canvas),flap:image(f.canvas),seal:a.stamp?image(a.stamp):'',credit}
+  return {mode,title,image:image(c.canvas),...(a.parts?{inside:image(a.parts.inside),back:image(a.parts.back)}:{}),base:image(b.canvas),flap:image(f.canvas),seal:a.stamp?image(a.stamp):'',credit}
  }
  if(isBook)return {mode,title,image:image(book(k,title,to,from)),credit};
  const stamp=sealImages.get(o.seal);
@@ -779,6 +786,13 @@ function loadExtra(a,priority){
  }
  return loading.get(a.id)
 }
+const envParts=new Map();
+async function loadParts(id){
+ if(envParts.has(id))return;
+ const config=Edition.envelopes.get(id);
+ const parts=await Promise.all(['back','inside','flap','pocket','shadow'].map(async key=>[key,await loadImage(Edition.url(config.layers[key]),'high')]));
+ envParts.set(id,Object.fromEntries(parts))
+}
 function layout(opts,theme){
  const o=normalize(opts),isBook=o.mode==='book',k=coverNo(o,theme);
  const night=[3,7,9,10,11].includes(k);
@@ -787,21 +801,35 @@ function layout(opts,theme){
  const title={center:true,role:'coverTitle',type:'text',x:isBook?434:600,y:isBook?(o.coverId?780:[770,175,768,812,770,208,752,813,502,223,771,808,817][k]):125,
  w:isBook?520:469,h:isBook?135:110,size:isBook?58:48,r:0,bold:true,face:hand,
  color:(isBook?night&&!o.coverId:!o.envelopeId&&[7,10,11].includes(o.envelope))?'#ffedc7':'#353b30',plate:plate?(isBook&&night&&!o.coverId?'#194b42':'#fff6e0'):null};
+ const config=isBook?Edition.covers.get(o.coverId):Edition.envelopes.get(o.envelopeId);
+ if(config){const [x,y,width,height]=config.title;Object.assign(title,{x:x+width/2,y:y+height/2,w:width,h:height,color:config.ink||title.color,plate:null})}
  return {w,h,title}
 }
 let last;
 function surface(opts,theme,to='',from=''){
  const o=normalize(opts),isBook=o.mode==='book',k=isBook?coverNo(o,theme):o.envelope;
  const ext=external.get(isBook?o.coverId:o.envelopeId),stamp=sealImages.get(o.seal);
- const key=JSON.stringify([k,o.mode,to,from,o.coverId,o.envelopeId,!!ext,o.seal,stamp instanceof HTMLCanvasElement,coverArt.size]);
+ const key=JSON.stringify([k,o.mode,to,from,o.coverId,o.envelopeId,!!ext,envParts.has(o.envelopeId),o.seal,stamp instanceof HTMLCanvasElement,coverArt.size]);
  if(last?.key===key)return last;
  if(isBook){
   const front=ext?page(800,1050).canvas:book(k,null,to,from);
-  if(ext){const c=front.getContext('2d');c.drawImage(ext,0,0,800,1050);dedication(c,434,910,540,to,from,'#40382e')}
+  if(ext){const c=front.getContext('2d');c.drawImage(ext,0,0,800,1050);const spec=Edition.covers.get(o.coverId);
+   if(spec){const [x,y,w,h]=spec.author;if(to||from)text(c,[to&&('致 '+given(to)),from&&('来自 '+given(from))].filter(Boolean).join('  ·  '),x+w/2,y+h/2,Math.min(30,h*.65),spec.ink,w,hand,500)}
+   else dedication(c,434,910,540,to,from,'#40382e')}
   return last={key,front}
  }
  const b=page(1200,700),f=page(1200,700),c=page(1200,700);
- if(ext){
+ const parts=envParts.get(o.envelopeId);
+ if(parts){
+  const config=Edition.envelopes.get(o.envelopeId);
+  for(const ctx of [b,f]){ctx.beginPath();ctx.roundRect(0,0,1200,700,config.radius||24);ctx.clip()}
+  b.drawImage(parts.pocket,0,0,1200,700);
+  f.drawImage(parts.shadow,0,0,1200,700);f.drawImage(parts.flap,0,0,1200,700);
+  c.drawImage(parts.back,0,0,1200,700);
+  for(const [val,pos] of [[to,config.recipient],[from,config.sender]])if(val){
+   const [x,y,w,h]=pos;text(config.onFlap?f:b,given(val),x+w/2,y+h/2,h*.63,config.ink||'#40382e',w,hand,500)
+  }
+ }else if(ext){
   b.drawImage(ext,0,0,1200,700);
   text(b,given(to)?given(to)+'  亲启':'',600,545,50,'#40382e',600,hand,600);
   if(from)text(b,'来自 '+given(from),600,609,30,'#40382e',540,hand,500);
@@ -809,7 +837,7 @@ function surface(opts,theme,to='',from=''){
  }else{body(b,k,to,from);lid(f,k,null)}
  c.drawImage(b.canvas,0,0);c.drawImage(f.canvas,0,0);
  if(stamp instanceof HTMLCanvasElement){c.shadowColor='#30100a77';c.shadowOffsetY=6;c.shadowBlur=9;c.drawImage(stamp,492,235,216,216)}
- return last={key,front:c.canvas,b:b.canvas,f:f.canvas,stamp}
+ return last={key,front:c.canvas,parts,b:b.canvas,f:f.canvas,stamp}
 }
 const instances=new WeakMap();
 const button=(str,fn,attr,key)=>{
@@ -821,7 +849,7 @@ const pressed=(b,value)=>b.setAttribute('aria-pressed',String(value));
 function mount(target,options,theme,onChange){
  const root=el('div','wr-shop'),modes=el('div','wr-tabs'),tabs=el('div','wr-tabs wr-category'),grid=el('div','wr-choices');
  let o=normalize(options),t=theme,category='envelope',key='';
- for(const [mode,name] of [['book','手帐本'],['letter','信件']])modes.append(button(name,()=>{
+ for(const [mode,name] of [['book','手帐'],['letter','书信']])modes.append(button(name,()=>{
    category='envelope';
    if(o.mode!==mode)onChange({mode});else target.onSurface(false)
  },'wrapMode',mode));

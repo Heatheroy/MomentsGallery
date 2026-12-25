@@ -109,7 +109,7 @@
  <button type="button" data-cut="redraw" disabled>重画</button>
  <button type="button" data-cut="preview" disabled>预览贴纸</button>
 </div>
-<div class="cut-row cut-footer"><button type="button" data-cut="cancel">取消</button><button type="button" class="main" data-cut="done" disabled>贴到手帐</button></div>`;
+<div class="cut-row cut-footer"><button type="button" data-cut="cancel">取消</button><button type="button" class="main" data-cut="done" disabled>贴到作品</button></div>`;
     host.replaceChildren(root);
     const $=s=>root.querySelector(s),btn=k=>$('[data-cut="'+k+'"]');
     const cv=$('#cutCanvas'),ctx=cv.getContext('2d'),preview=$('.cut-proof');
@@ -264,7 +264,7 @@
     }
     function review(){
       const out=makeSticker();if(!out)return;
-      proof=true;preview.src=out.src;draw();say('白边也会一起贴上。满意后，点「贴到手帐」。')
+      proof=true;preview.src=out.src;draw();say('白边也会一起贴上。满意后，点「贴到作品」。')
     }
     function pos(e){
       const r=cv.getBoundingClientRect();

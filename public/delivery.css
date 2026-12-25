@@ -12,3 +12,4 @@
 .deliveryChoice img{width:36px;height:42px}.deliveryChoice[aria-pressed=true]{outline:2px solid var(--main);background:#e5efe6}
 .deliveryFields label{min-width:0}.deliveryFields textarea{resize:vertical}.receipt .grow{display:grid;justify-items:start;text-align:left;min-width:0;overflow-wrap:anywhere}
 @media(max-height:660px){.boundArt{max-height:14dvh}.boundActions{gap:5px}.deliveryPoster>img{height:32dvh}}
+

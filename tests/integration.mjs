@@ -64,6 +64,14 @@ async function test(){
   await request(304,'/album.js',{headers:{'If-None-Match':asset.headers.get('ETag')}});
   for(const path of ['/server.mjs','/migrations/0000_lucky_angel.sql','/journal.sqlite3','/.env','/static.json','/objects'])await request(404,path);
   console.log('OK static routes, WASM, model facade, cache validation, private directory isolation');
+  const content=await (await request(200,'/edition-index.js')).text();
+  const extra=JSON.parse(content.trim().replace(/^window\.EditionData=/,'').replace(/;$/,''));
+  for(const [name,hash] of Object.entries(extra.files)){
+   const res=await request(200,'/'+name);
+   assert.equal(createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex'),hash,name)
+  }
+  console.log('OK HTTP digests for all edition extras',Object.keys(extra.files).length);
+  if(process.argv.includes('--browser'))await (await import('./browser.mjs')).browserTest(origin);
   assert.equal((await (await request(200,'/api/identity')).json()).auth0,null);
   assert.equal((await (await request(200,'/api/album')).json()).guest,true);
   await request(401,'/api/album',{token:a});
@@ -87,6 +95,70 @@ async function test(){
   assert.equal((await (await request(200,'/api/album',{token:b})).json()).items.length,0);
   assert.equal((await (await request(200,'/api/album',{token:a})).json()).items.length,1);
   console.log('OK signed local fixture, unverified/invalid rejection, owner isolation and revision collision');
+  // One slot left. Race two creations, then update the winner without using another slot.
+  {
+   const fresh=()=>'/api/album?id='+randomUUID();
+   const list=async token=>(await (await request(200,'/api/album',{token})).json()).items;
+   const put=(target,rev,body=update.body,token=a,code=200)=>request(code,target,{...update,token,body,headers:{...update.headers,'X-Revision':String(rev)}});
+   const drop=(target,rev,token=a)=>request(200,target,{token,method:'DELETE',headers:{'X-Revision':String(rev)}});
+   const race=await Promise.all([fresh(),fresh()].map(async target=>{
+    const r=await fetch(origin+target,{method:'PUT',body:update.body,headers:{...update.headers,Authorization:'Bearer '+a,Origin:origin,'X-Journal':'1'}});
+    return {target,status:r.status,...await r.json()}
+   }));
+   assert.deepEqual(race.map(x=>x.status).sort(),[200,409]);
+   const second=race.find(x=>x.status===200);
+   const changed=await (await put(second.target,second.updated)).json();
+   await put(fresh(),0,update.body,a,409);
+   assert.equal((await list(a)).length,2);
+   assert.equal((await list(b)).length,0);
+   if(process.argv.includes('--quota')){
+    // Reproduce a grandfathered third record in the temporary local database.
+    const {DatabaseSync}=await import('node:sqlite');
+    const {copyFileSync}=await import('node:fs');
+    const root=join(work,'isolated-data'),db=new DatabaseSync(join(root,'journal.sqlite3'));
+    const legacyId=randomUUID(),key='journals/'+legacyId+'.json';
+    const file=k=>join(root,'objects',createHash('sha256').update(k).digest('hex'));
+    try{
+     const old=db.prepare('SELECT * FROM albums WHERE id=?').get(path.split('=')[1]);
+     copyFileSync(file(old.object_key),file(key));
+     db.prepare('INSERT INTO albums(owner,id,title,object_key,size,updated) VALUES(?,?,?,?,?,?)').run(old.owner,legacyId,old.title,key,old.size,old.updated)
+    }finally{db.close()}
+    const legacy='/api/album?id='+legacyId;
+    assert.equal((await list(a)).length,3);
+    assert.deepEqual(await (await request(200,legacy,{token:a})).json(),payload);
+    const next=await (await put(legacy,saved.updated)).json();
+    await put(fresh(),0,update.body,a,409);
+    await drop(legacy,next.updated);
+    console.log('OK legacy third backup retained, readable, updatable and removable');
+    const n=100*1024*1024,first=fresh(),other=fresh();
+    const prefix=Buffer.from('{"pages":[{"title":"大作品","items":[{"src":"data:image/webp;base64,'),suffix=Buffer.from('"}]}]}');
+    const large=Buffer.alloc(n,65);
+    prefix.copy(large);suffix.copy(large,n-suffix.length);
+    const hash=createHash('sha256').update(large).digest('hex');
+    for(const target of [first,other])await put(target,0,large,b);
+    const both=await list(b);
+    assert.deepEqual(both.map(x=>x.size),[n,n]);
+    const rev=both.find(x=>first.endsWith(x.id)).updated;
+    await put(first,rev,new Blob([large,' ']),b,413);
+    await put(fresh(),0,update.body,b,409);
+    for(const item of both){
+     const target='/api/album?id='+item.id;
+     const response=await request(200,target,{token:b});
+     assert.equal(response.headers.get('X-Revision'),String(item.updated));
+     const got=createHash('sha256');for await(const chunk of response.body)got.update(chunk);
+     assert.equal(got.digest('hex'),hash);
+     await drop(target,item.updated,b)
+    }
+    assert.equal((await list(b)).length,0);
+    console.log('OK independent account 2 × 104857600 bytes, +1 byte rejected, revisions and both SHA-256 readbacks intact')
+   }
+   await drop(second.target,changed.updated);
+   const replacement=fresh(),again=await (await put(replacement,0)).json();
+   await drop(replacement,again.updated);
+   assert.equal((await list(a)).length,1);
+   console.log('OK backup slot race, third rejected, update at capacity, delete and reuse')
+  }
+
   const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
   const fav='/api/favorites',item=fav+'?id=stickers:corner-florist',image=fav+'?id=photo-'+createHash('sha256').update(photo).digest('hex');
   if(info.routes.includes('favorites')){

@@ -57,13 +57,13 @@
   const dispose=()=>{document.removeEventListener('visibilitychange',resume);observer.disconnect()};
   const observer=new MutationObserver(()=>{if(!box.isConnected||!sheet.open)dispose()});
   observer.observe(sheet,{attributes:true,attributeFilter:['open'],subtree:true,childList:true});
-  const leave=fn=>dirty()?ask('离开当前手帐？','跳转会丢失尚未保存的编辑。可先取消，保存草稿后再继续。',fn):fn();
+  const leave=fn=>dirty()?ask('离开当前作品？','跳转会丢失尚未保存的编辑。可先取消，保存草稿后再继续。',fn):fn();
   const logout=button('退出登录',()=>leave(()=>auth.client.logout({logoutParams:{returnTo:callback}})
     .catch(()=>toast('未能退出邮箱服务，请重新打开云端画匣后重试。'))),'bordered');
   function showGuest(notice='',fallback){
    cloudLabel('注册 / 登录');
    const welcome=E('div','','cloudWelcome');
-   welcome.append(E('small','SHIGUANG  /  JOURNAL'),E('strong','把手帐留在云端'),fine('换一台设备，登录同一邮箱，就可以接着写。'));
+   welcome.append(E('small','MOMENTS GALLERY'),E('strong','把作品留在云端'),fine('换一台设备，登录同一邮箱，就可以接着写。'));
    box.replaceChildren(welcome);
    if(notice)box.append(fine(notice));
    const sign=signup=>act(async()=>{
@@ -94,21 +94,24 @@
    const a=E('div','','cloudTitle');a.append(E('strong',info.name),logout);box.append(a);
    const album=current(),existing=info.items.find(x=>x.id===album.cloudId);
    const upload=async(newCopy=false)=>{
-    if(current()!==album)throw Error('手帐已更换，请重新打开云端画匣。');
+    if(current()!==album)throw Error('作品已更换，请重新打开云端画匣。');
     const before=JSON.stringify(album),id=newCopy||!existing?crypto.randomUUID():existing.id;
     const v={...album};delete v.cloudId;delete v.revision;
     v.pages=v.pages.map(p=>({...p,items:p.items.map(i=>i.src&&!i.src.startsWith('data:')?{...i,src:Journal.cropResult({...i,mirror:false}),zoom:1,fx:.5,fy:.5}:i)}));
-    const data=JSON.stringify(v);
-    if(new Blob([data]).size>16*1024*1024)throw Error('这本手帐超过 16 MB，请保存在本机或减少照片后再试。');
+    const data=new Blob([JSON.stringify(v)],{type:'application/json'});
+    if(data.size>100*1024*1024)throw Error('这份作品超过 100 MB，请保存在本机或减少照片后再试。');
     const r=await api(id,'PUT',data,existing&&!newCopy?album.revision:0);const unchanged=current()===album&&JSON.stringify(album)===before;
     onLink(id,r.updated,album,unchanged);
     await refresh();toast(unchanged?'云备份已保存，可以在其他设备登录后打开。':'已备份上次提交的版本，之后的修改还需再次保存。')
    };
-   box.append(fine('只在点备份后上传这本手帐。云端包含照片、音乐、位置和信件，仅此账号可见。可存 3 本，每本最多 16 MB。'),
-     button(existing?'更新这本手帐的云备份':'备份当前手帐',act(()=>upload()),'main','save'));
-   if(existing&&info.items.length<3)box.append(button('另存一份',act(()=>upload(true)),'bordered','plus'));
-   const head=E('div','','cloudTitle');head.append(E('h3','云端手帐 · '+info.items.length+' / 3'),button('刷新',act(refresh),'bordered'));box.append(head);
-   if(!info.items.length)box.append(fine('这里还没有手帐。点上方的「备份当前手帐」就能存下第一本。'));
+   box.append(fine('只在点备份后上传这份作品。云端包含照片、音乐、位置和书信，仅此账号可见。每个账号可存 2 份，每份最多 100 MB。'));
+   const full=info.items.length>=2;
+   if(full)box.append(fine('云备份名额已满。已有备份可以打开和更新。如需新增，请先将备份减少到 2 份以下。'));
+   if(existing||!full)box.append(
+     button(existing?'更新这份作品的云备份':'备份当前作品',act(()=>upload()),'main','save'));
+   if(existing&&!full)box.append(button('另存一份',act(()=>upload(true)),'bordered','plus'));
+   const head=E('div','','cloudTitle');head.append(E('h3','云端作品 · '+info.items.length+(info.items.length>2?' 份（含历史备份）':' / 2')),button('刷新',act(refresh),'bordered'));box.append(head);
+   if(!info.items.length)box.append(fine('这里还没有作品。点上方的「备份当前作品」就能存下第一份。'));
    for(const x of info.items){
     const row=E('div','','row');
     row.append(button(x.title+' · '+new Date(x.updated).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+(x.size/1048576).toFixed(1)+' MB',act(async()=>{
@@ -136,7 +139,7 @@
     if(e.status===403&&e.message.includes('验证邮件')){
      cloudLabel('确认邮箱');waitForEmail=true;
      const intro=E('div','','cloudWelcome');
-     intro.append(E('small','SHIGUANG  /  JOURNAL'),E('strong','请打开验证邮件'),fine('确认邮箱后回到这里。没看到邮件时，也可以看看垃圾邮件文件夹。'));
+     intro.append(E('small','MOMENTS GALLERY'),E('strong','请打开验证邮件'),fine('确认邮箱后回到这里。没看到邮件时，也可以看看垃圾邮件文件夹。'));
      box.replaceChildren(intro,button('已验证，刷新',act(refresh),'main'))
     }else box.replaceChildren(fine(e.message),button('刷新',act(refresh),'main'));
     if(auth)box.append(button('重新登录',()=>showGuest(),'bordered'),logout)

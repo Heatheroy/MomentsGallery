@@ -149,7 +149,7 @@
   }
   function name(title) {
     const clean = String(title ?? '').replace(/[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
-    const value = Array.from(clean).slice(0, 50).join('').replace(/[.\s]+$/, '') || '拾光手帐';
+    const value = Array.from(clean).slice(0, 50).join('').replace(/[.\s]+$/, '') || '拾光作品';
     return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(value) ? '_' + value : value;
   }
   function download(blob, filename) {

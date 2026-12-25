@@ -18,7 +18,7 @@
     const raw=value.wrapping;
     const wrapping=raw?.mode==='book'&&data(raw.image)?{mode:'book',image:raw.image}:
       raw?.mode==='letter'&&data(raw.base)&&data(raw.flap)?
-      {mode:'letter',base:raw.base,flap:raw.flap,seal:data(raw.seal)}:null;
+      {mode:'letter',base:raw.base,flap:raw.flap,inside:data(raw.inside),back:data(raw.back),seal:data(raw.seal)}:null;
     if(wrapping && text(raw.title))wrapping.title=text(raw.title);
     const audio=value.song==='mp3'&&typeof value.mp3==='string'&&value.mp3.length<23e6&&/^data:audio\/mpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.mp3)?value.mp3:'';
     return {
@@ -244,13 +244,18 @@
 .prcl .has-letter .pr-paper{z-index:3;filter:drop-shadow(0 -3px 4px #29140055)}
 .prcl .has-letter .pr-flap{z-index:4}
 .prcl .has-letter .pr-seal{z-index:5}
+.prcl .pr-envelope.pr-layered{border-radius:2%}
+.prcl .pr-layered .pr-under,.prcl .pr-layered .pr-lining{position:absolute;inset:0;width:100%;height:100%;z-index:1;border-radius:2%}
+.prcl .pr-layered .pr-lining{opacity:0}
+.prcl :is(.pr-opening,.pr-closing) .pr-lining{animation:prLining var(--travel) var(--way) both}
+@keyframes prLining{0%,12%{opacity:0}25%,100%{opacity:1}}
 .prcl .pr-opening .has-letter{--travel:2.26s;--way:normal}
 .prcl .pr-closing .has-letter{--travel:1.54s;--way:reverse}
 .prcl :is(.pr-opening,.pr-closing) .has-letter{transform:rotate(0)}
 .prcl :is(.pr-opening,.pr-closing) .has-letter .pr-flap{animation:prLid var(--travel) var(--way) both;transition:none}
 .prcl :is(.pr-opening,.pr-closing) .has-letter .pr-seal{animation:prLiftSeal var(--travel) var(--way) both;transition:none}
 .prcl :is(.pr-opening,.pr-closing) .has-letter :is(.pr-envelope,.pr-post){animation:prSend var(--travel) var(--way) both}
-.prcl :is(.pr-opening,.pr-closing) .has-letter .pr-paper{clip-path:polygon(0 0,46.6% 55.5%,50% 57.4%,53.4% 55.5%,100% 0,100% 100%,0 100%)}
+.prcl :is(.pr-opening,.pr-closing) .has-letter .pr-envelope:not(.pr-layered) .pr-paper{clip-path:polygon(0 0,46.6% 55.5%,50% 57.4%,53.4% 55.5%,100% 0,100% 100%,0 100%)}
 .prcl :is(.pr-opening,.pr-closing) .has-letter .pr-slip{animation:prExtract var(--travel) var(--way) both}
 @keyframes prLiftSeal{0%{opacity:1;transform:translate(-50%,-50%)}12%,100%{opacity:0;transform:translate(-36%,-76%) rotate(16deg) scale(1.16)}}
 @keyframes prLid{
@@ -301,7 +306,7 @@
       <span class="pr-address"><span class="pr-to"></span><span class="pr-from"></span></span>
     </span>
   </button>
-  <button type="button" class="pr-unseal" data-pr="unseal">轻触信封，拆开手帐<span data-symbol="arrow"></span></button>
+  <button type="button" class="pr-unseal" data-pr="unseal">轻触信封，拆开礼物<span data-symbol="arrow"></span></button>
 </div>
 <div class="pr-box pr-book" hidden>
   <div class="pr-banner">
@@ -370,7 +375,7 @@
       root.style.setProperty('--grain','url(' + texture.toDataURL() + ')');
     }
     const {pages,title,to,from,message,song} = gift;
-    if (!pages.length) throw new Error('请先放入一页手帐');
+    if (!pages.length) throw new Error('请先添加一页内容');
     const front = find('.pr-front'), book = find('.pr-book');
     const thumbs = find('.pr-thumbs'), cover = find('.pr-cover img');
     // A page without photos should not move the spine or the navigation buttons.
@@ -402,6 +407,10 @@
         pack.classList.add('has-letter');
         const envelope=find('.pr-envelope');
         envelope.replaceChildren(layer(packageArt.base,'pr-paper'),layer(pages[0].image,'pr-slip'),layer(packageArt.flap,'pr-flap'));
+        if(packageArt.inside&&packageArt.back){
+         envelope.classList.add('pr-layered');
+         envelope.prepend(layer(packageArt.back,'pr-under'),layer(packageArt.inside,'pr-lining'));
+        }
         pack.setAttribute('aria-label',packageArt.seal?'轻触火漆，拆开信封':'拆开信封');
         el('unseal').firstChild.nodeValue='轻触信封，读信';
         if(packageArt.seal){
@@ -410,7 +419,7 @@
         }
       }else{
         pack.classList.add('is-book');
-        pack.setAttribute('aria-label','打开手帐本');
+        pack.setAttribute('aria-label','打开手帐');
         const blank=pages[0].pop?.base;
         const inside=Array.from({length:3},(_,i)=>{
           const leaf=document.createElement('span');
@@ -786,7 +795,7 @@
       target=index;
       el('prev').disabled = index === 0;
       const last=index===pages.length-1,finish=(bound||letter)&&last;
-      const label=letter?'合上信件':'合上手帐';
+      const label=letter?'合上书信':'合上手帐';
       el('next').disabled=last&&!finish;
       el('next').classList.toggle('pr-finish',finish);
       el('next').replaceChildren(finish?label:nextIcon?.cloneNode(true)||'›');
@@ -835,11 +844,11 @@
       find('.pr-view').hidden=!pop;
       hint.hidden=!raised && pages.length<2;
       if(pages.length>1)hint.textContent=raised?'从书边横滑翻页，拖动中间改变视角':'左右滑动翻页，轻触查看细节';
-      if(bound&&active===pages.length-1){hint.hidden=false;hint.textContent='再翻一页，合上这本手帐'}
+      if(bound&&active===pages.length-1){hint.hidden=false;hint.textContent='再翻一页，合上手帐'}
       if(stationery){
         const last=active===pages.length-1;
         hint.hidden=false;
-        hint.textContent=raised?'拖动中间改变视角，沿纸边横滑'+(last?'合上信件':'翻页'):last?'再翻一页，合上信件':'左右滑动翻阅信纸';
+        hint.textContent=raised?'拖动中间改变视角，沿纸边横滑'+(last?'合上书信':'翻页'):last?'再翻一页，合上书信':'左右滑动翻阅信纸';
         el('zoom').setAttribute('aria-label',raised?'立体信纸，拖动或用上下键调整视角，左右键翻页，轻触放大':'放大信纸');
         scene.classList.toggle('pr-sheet',!!pages[active].sheet);
         for(const key of ['enlarge','back']){
@@ -906,7 +915,7 @@
       timer=setTimeout(()=>{
         timer=0;front.classList.remove('pr-closing');showPage(0);
         if(letter){find('.pr-slip').src=pages[0].image;resetSheetView()}
-        el('unseal').firstChild.nodeValue=letter?'再次拆开信件':'再次翻开手帐';el('open').focus({preventScroll:true})
+        el('unseal').firstChild.nodeValue=letter?'再次拆开书信':'再次翻开手帐';el('open').focus({preventScroll:true})
       },reduced.matches?0:letter?1540:1040)
     }
     function unseal() {
@@ -1094,7 +1103,7 @@
 
   function html(payload) {
     const data = giftData(payload);
-    if (!data.pages.length) throw new Error('请先放入一页手帐');
+    if (!data.pages.length) throw new Error('请先添加一页内容');
     // The JSON block is inert, and must not contain any literal HTML tag opener.
     const json = JSON.stringify(data).replace(/</g,'\\u003c');
     return `<!doctype html>

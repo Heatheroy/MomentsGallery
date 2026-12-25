@@ -13,3 +13,6 @@ dist/
 *.zip
 .test-*/
 .DS_Store
+
+# Local, explicitly installed illustration and font packages
+/web/

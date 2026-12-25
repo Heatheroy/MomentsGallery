@@ -51,8 +51,8 @@ async function handle(req,res){
   headers.set('cf-connecting-ip',ip&&isIP(ip)?ip:'unknown');
   const options={headers,method};
   if(method==='POST'||method==='PUT'){
-   const limit=(route==='/api/gift'?32:16)*1024*1024;
-   if(Number(req.headers['content-length'])>limit)return fail(res,413,'上传过大。');
+   const limit=(route==='/api/album'?100:route==='/api/gift'?32:16)*1024*1024;
+   if(Number(req.headers['content-length'])>limit)return fail(res,413,route==='/api/album'?'每份云备份最多 100 MB。':'上传过大。');
    let size=0;
    options.body=Readable.toWeb(req).pipeThrough(new TransformStream({transform(chunk,c){
     if((size+=chunk.byteLength)>limit)throw Error('Size limit');c.enqueue(chunk)
@@ -68,13 +68,20 @@ async function handle(req,res){
  if(method!=='GET'&&method!=='HEAD')return fail(res,405,'操作不可用。');
  const name=route==='/'||route==='/studio'?'studio.html':route==='/receive'?'receive.html':decodeURIComponent(route.slice(1));
  if(!Object.hasOwn(manifest,name))return fail(res,404,'页面不存在。');
- const {size,etag}=manifest[name];
- res.setHeader('ETag',etag);res.setHeader('Cache-Control','no-cache');
+ const entry=manifest[name];
+ const gzip=entry.gzip&&(req.headers['accept-encoding']||'').split(',').some(v=>
+  /^\s*gzip\s*(?:;\s*q\s*=\s*(?:1(?:\.0+)?|0?\.\d*[1-9]\d*))?\s*$/i.test(v));
+ if(entry.gzip)res.setHeader('Vary','Accept-Encoding');
+ if(gzip)res.setHeader('Content-Encoding','gzip');
+ const {size,etag}=gzip?entry.gzip:entry;
+ const versioned=url.searchParams.get('v')===entry.etag.slice(1,17)&&/\.(?:js|css)$/.test(name);
+ res.setHeader('ETag',etag);
+ res.setHeader('Cache-Control',versioned?'public,max-age=31536000,immutable':'no-cache');
  if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return}
  res.setHeader('Content-Type',types[name.split('.').at(-1)]||'application/octet-stream');
  res.setHeader('Content-Length',String(size));
  if(method==='HEAD'){res.end();return}
- await pipeline(createReadStream(join(app,'public',name)),res)
+ await pipeline(createReadStream(join(app,gzip?'gzip':'public',name)),res)
 }
 const server=createServer({requestTimeout:120000,headersTimeout:15000,maxHeaderSize:24576},(req,res)=>{
  handle(req,res).catch(err=>{

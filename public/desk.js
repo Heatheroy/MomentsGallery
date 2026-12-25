@@ -60,16 +60,36 @@
   swatches.children[(i+step+tones.length)%tones.length].focus({preventScroll:true});
  });
  // Use the editor's own actions for file validation, history, and previews.
- const song=$('song'),listen=$('listen');
+ const song=$('song'),listen=$('listen'),list=$('trackList');
  $('musicChoice').onclick=()=>song.click();
  $('importTune').onclick=()=>{
   song.click();
   $('uploadSong')?.click();
  };
+ const tracks=Object.entries(window.Music.catalog);
+ const detail=t=>[t.style,t.instrumentName,Math.round(t.duration)+' 秒'].join(' · ');
+ const current=()=>window.DeskMusic?.current()??tracks.find(([,t])=>t.title===$('tune').textContent)?.[0]??(listen.disabled?'none':'mp3');
+ for(const [i,[id,track]]of [...tracks,['none',null]].entries()){
+  const b=document.createElement('button'),n=document.createElement('span'),title=document.createElement('b'),info=document.createElement('small');
+  n.textContent=track?String(i+1).padStart(2,'0'):'—';
+  title.textContent=track?.title||'不配乐';info.textContent=track?detail(track):'安静翻阅';
+  b.dataset.tune=id;b.append(n,title,info);
+  b.onclick=()=>{
+   if(id===current())return;
+   window.DeskMusic.choose(id);
+  };
+  const row=document.createElement('div');row.className='trackRow';row.append(b);
+  if(track){
+   const listen=document.createElement('button');listen.textContent='▶';listen.className='audition';listen.title=track.title;
+   listen.dataset.audition=id;listen.setAttribute('aria-label','试听 '+track.title);listen.onclick=()=>window.DeskMusic.preview(id);row.append(listen)
+  }
+  list.append(row);
+ }
  function syncTrack(){
-  const mp3=window.DeskMusic.current()==='mp3';
-  $('tuneInfo').textContent=mp3?'我的 MP3':'安静翻阅';
+  const id=current(),t=window.Music.catalog[id];
+  $('tuneInfo').textContent=t?detail(t):id==='none'?'安静翻阅':'我的 MP3';
   $('importTune').lastChild.textContent=window.DeskMusic.hasFile()?'更换 MP3':'上传 MP3';
+  for(const b of list.querySelectorAll('[data-tune]'))b.setAttribute('aria-pressed',String(b.dataset.tune===id));
  }
  new MutationObserver(syncTrack).observe($('tune'),{childList:true});
  new MutationObserver(()=>{listen.title=listen.getAttribute('aria-label')})

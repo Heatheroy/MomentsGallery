@@ -234,14 +234,14 @@ function ui({toast,modal,button,fine}){
    const getData=async()=>{throw Error('这份礼物已到期或被撤回。')};
    session(getData).receipt=x;
    const row=E('div','receipt'),b=btn('',()=>showLink(getData,manage),'grow');
-   b.append(E('b','',x.title||'拾光手帐'),E('small','',titleDate(x)+' 到期'));
+   b.append(E('b','',x.title||'拾光作品'),E('small','',titleDate(x)+' 到期'));
    row.append(b,btn('撤回',()=>del(x,manage,manage),'danger','trash'));box.append(row)
   }
   modal('我发出的礼物',fine('这里仅记录当前浏览器的有效链接。清除浏览器数据前，请先撤回不再需要的礼物。'),box)
  }
  async function prepare(title,getData,back,render){
   const s=session(getData),panel=E('section','deliveryPanel');
-  const message=status();message.textContent=valid(s.receipt)?'正在打开礼物…':'正在加密并上传手帐…';
+  const message=status();message.textContent=valid(s.receipt)?'正在打开礼物…':'正在加密并上传礼物…';
   panel.append(message,btn('返回',back));modal(title,panel);
   try{
    const x=await obtain(getData);
@@ -264,7 +264,7 @@ function ui({toast,modal,button,fine}){
     try{await navigator.clipboard.writeText(url);note.textContent='链接已复制，可以发给收礼人。'}
     catch{field.focus();field.select();note.textContent='请长按或按复制键，复制选中的完整链接。'}
    },'main','copy','copyGiftUrl');
-   const card=E('div','deliverySlip');card.append(E('strong','',x.title||'拾光手帐'),fine(titleDate(x)+' 到期 · 持有完整链接的人都能阅读'),field);
+   const card=E('div','deliverySlip');card.append(E('strong','',x.title||'拾光作品'),fine(titleDate(x)+' 到期 · 持有完整链接的人都能阅读'),field);
    panel.append(card,copy,note,
     actions(btn('返回',back),btn('查看二维码',()=>showQr(getData,()=>showLink(getData,back))),btn('撤回链接',()=>del(x,back,()=>showLink(getData,back)),'danger')))
   })
