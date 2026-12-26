@@ -19,6 +19,38 @@ export async function browserTest(origin){
   await author.goto(origin+'/studio');
   const ready=()=>author.waitForSelector('#veil',{state:'hidden'});
   await ready();
+  const albumCheck=await user(1200);
+  await albumCheck.goto(origin+'/studio');
+  const idle=()=>albumCheck.waitForSelector('#veil',{state:'hidden'});
+  await idle();
+  const png=await albumCheck.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
+  await albumCheck.setInputFiles('#files',Array.from({length:7},(_,n)=>({
+   name:'sample'+n+'.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')
+  })));
+  await idle();await albumCheck.click('#save');await idle();
+  const result=await albumCheck.evaluate(async()=>{
+   const {data}=await AlbumIO.read((await AlbumIO.list())[0].id);
+   const photos=data.pages.flatMap(p=>p.items);
+   const rows=Array.from({length:13},(_,i)=>({...photos[i%7],place:String(i),lat:35,lng:114}));
+   const shapes=[];
+   for(const sheet of [false,true]){
+    const book=[];
+    for(const [n,range] of Atlas.pages(rows.length,sheet).entries()){
+     const layer=await Atlas.render(rows,n,true,sheet);
+     const slots=layer.parts.map(i=>i.slot);
+     book.push([range.start,slots.filter(s=>s.startsWith('photo')).length,slots.includes('map'),layer.headings.length])
+    }
+    shapes.push(book)
+   }
+   return {plain:photos.every(i=>i.type==='photo'&&i.tape==='none'),sizes:data.pages.map(p=>p.items.length),shapes}
+  });
+  assert.equal(result.plain,true);assert.deepEqual(result.sizes,[6,1]);
+  assert.deepEqual(result.shapes,[
+   [[0,4,true,2],[4,8,false,2],[12,1,false,1]],
+   [[0,2,true,2],[2,4,false,1],[6,4,false,1],[10,3,false,1]]
+  ]);
+  await albumCheck.close();
+  console.log('OK photo-only uploads, one overview, separate headings and paginated journal and letter memories');
   const swaps=await author.evaluate(()=>{
    const picture={fitPhoto:true,zoom:1,w:640,h:480,w0:220,h0:800};
    const size=()=>[picture.w,picture.h].map(n=>Math.round(n*100));

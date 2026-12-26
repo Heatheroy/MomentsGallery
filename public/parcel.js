@@ -200,32 +200,25 @@
 }
 
 .prcl .pr-pack.is-book{width:min(43vw,365px,43dvh);perspective:1600px;transition:none}
-.prcl .pr-opening .pr-pack.is-book{animation:prCenter 2.18s both;transform-origin:0 50%}
+.prcl .pr-opening .pr-pack.is-book{animation:prCenter 1.96s both;transform-origin:0 50%}
 @keyframes prCenter{
- 0%{transform:translateY(2%) rotate(-3deg)}
- 32%,75%{transform:translateX(50%)}
- 100%{transform:translate(50%,var(--destY)) scale(var(--destScale))}
+ 0%{transform:translateY(2%) rotate(-3deg);animation-timing-function:cubic-bezier(.36,0,.28,1)}
+ 41%,59%{transform:translateX(50%);box-shadow:0 4px 14px #35250938;animation-timing-function:cubic-bezier(.37,0,.23,1)}
+ 100%{transform:translate(50%,var(--destY)) scale(var(--destScale));box-shadow:none}
 }
 .prcl .pr-inlay{display:none;position:absolute;top:0;left:-100%;height:100%;width:200%;max-width:none;z-index:20;pointer-events:none}
 .prcl .pr-inlay.pr-framed{height:119.04762%;width:230%;left:-115%;top:-9.52381%}
-.prcl .pr-opening .pr-inlay{display:block;animation:prImprint .42s 1.58s both}
-@keyframes prImprint{from{opacity:0}to{opacity:1}}
+.prcl .pr-opening .pr-inlay{display:block;z-index:2}
+.prcl .pr-opening .pr-fanning .pr-inlay{clip-path:inset(0 0 0 50%)}
+.prcl .pr-flyleaf{position:absolute;pointer-events:none;left:-115%;top:-25%;width:230%;height:150%;z-index:3}
 .prcl .pr-title-leaf,.prcl .pr-title-leaf:nth-child(n){transform:none;background:var(--grain),#fff8e6;box-shadow:1px 1px 4px #301c1042;transform-style:preserve-3d;filter:none;z-index:var(--z)}
 .prcl .pr-title-leaf:nth-child(n):after{content:"";position:absolute;inset:0;width:auto;height:auto;border-radius:inherit;transform:translateZ(1px);background:linear-gradient(90deg,#351e1240,transparent 16%,#fff2 84%,#3728111c);box-shadow:inset -2px 0 #82572d36}
 .prcl .pr-binding{z-index:12;transition:transform .73s cubic-bezier(.27,.05,.37,1)}
-.prcl .pr-opening .is-book .pr-binding{animation:prOpenCover .73s both}
-@keyframes prOpenCover{0%{transform:rotateY(0);z-index:12}53%{z-index:12}54%{z-index:1}100%{transform:rotateY(-180deg);z-index:1}}
+.prcl .pr-opening .is-book .pr-binding{animation:prOpenCover .83s cubic-bezier(.36,.02,.27,1) both}
+@keyframes prOpenCover{0%{transform:rotateY(0);z-index:12}61%{z-index:12}62%{z-index:1}100%{transform:rotateY(-180deg);z-index:1}}
 .prcl .pr-title-leaf img{clip-path:inset(0 0 0 50%);backface-visibility:hidden}
 .prcl .pr-title-leaf img.verso{transform:rotateY(180deg);clip-path:inset(0 50% 0 0);left:0;transform-origin:25% 50%}
 .prcl .pr-title-leaf.pr-framed img.verso{left:-15%;transform-origin:28.26% 50%}
-.prcl .pr-opening .pr-turn{animation:prFan .76s var(--delay) cubic-bezier(.32,.09,.27,.98) both}
-@keyframes prFan{
- 0%{transform:rotateY(0deg);z-index:var(--z)}
- 44%{transform:rotateY(-76deg) skewY(-4deg) scaleX(.95);z-index:var(--z)}
- 51%{z-index:var(--end)}
- 76%{transform:rotateY(-147deg) skewY(2deg) scaleX(.98)}
- 100%{transform:rotateY(-180deg);z-index:var(--end)}
-}
 .prcl .pr-closing{pointer-events:none}
 .prcl .pr-closing .pr-pack.is-book{animation:prGather 1.04s both;transform-origin:0 50%}
 .prcl .pr-front:not(.pr-closing) .pr-endleaf,.prcl .pr-closing .pr-title-leaf:not(.pr-endleaf){display:none}
@@ -420,20 +413,10 @@
       }else{
         pack.classList.add('is-book');
         pack.setAttribute('aria-label','打开手帐');
-        const blank=pages[0].pop?.base;
-        const inside=Array.from({length:3},(_,i)=>{
-          const leaf=document.createElement('span');
-          leaf.className='pr-title-leaf'+(i<2?' pr-turn':'');
-          leaf.style.setProperty('--delay',(.49+i*.39)+'s');
-          leaf.style.setProperty('--z',7-i);
-          leaf.style.setProperty('--end',i+3);
-          if(blank){leaf.append(layer(blank,''));if(i<2)leaf.append(layer(blank,'verso'))}
-          return leaf
-        });
         const binding=document.createElement('span');
         binding.className='pr-binding';
         binding.append(layer(packageArt.image,''));
-        pack.replaceChildren(...inside,binding,layer(pages[0].image,'pr-inlay'+(pages[0].frame?' pr-framed':'')));
+        pack.replaceChildren(binding,layer(pages[0].image,'pr-inlay'+(pages[0].frame?' pr-framed':'')));
         const last=pages.at(-1);
         for(const left of [false,true]){
           const half=document.createElement('span');
@@ -554,7 +537,10 @@
         const shadow=!ink && !seal && (sparse||w*h>65000)?img(card,i.src):null;
         if(shadow)shadow.className='pr-cast';
         const surface=img(card,i.src);bindPart(surface,n);
-        const lift=({title:sheet?30:63,scenery:sheet?35:24,photo:side<0?42:50,cut:60,note:40,
+        // A map fills most of its leaf. Keep it close to the paper so the top
+        // edge cannot mask the independent standing headings and row captions.
+        const atlas=current.type==='map'?{title:sheet?37:52,scenery:6,photo:14}:null;
+        const lift=atlas?.[type]??({title:sheet?30:63,scenery:sheet?35:24,photo:side<0?42:50,cut:60,note:40,
           deco:seal?5:51,text:sheet?32:21,drawing:3})[type]??48;
         const delay=({scenery:0,title:85,photo:180,cut:525,note:705,deco:850,text:880,drawing:905})[type]??745;
         const row=clamp(foot/(2*hh),0,1);
@@ -705,7 +691,7 @@
           const angle=t.angle=Math.min(72,hinge+Math.max(0,t.lift-hinge)*f);
           const ca=t.cosine=Math.cos(angle*rad),sa=t.sine=Math.sin(angle*rad);
           const dz=host?host.foot-foot:0;
-          const shift=t.type==='title'?(sheet?-clamp(9*(pitch-35),0,180):-178):0;
+          const shift=t.type!=='title'?0:current.type==='map'?(sheet?-14:-52):sheet?-clamp(9*(pitch-35),0,180):-178;
           const py=t.py=host?host.py-dz*host.cosine:foot-hh+shift*clamp(f,0,1);
           const pz=t.pz=host?host.pz+dz*host.sine:0;
           const left=t.x-hw-w*c/2+h*s/2,top=-t.reach-w*s/2-h*c/2;
@@ -918,19 +904,96 @@
         el('unseal').firstChild.nodeValue=letter?'再次拆开书信':'再次翻开手帐';el('open').focus({preventScroll:true})
       },reduced.matches?0:letter?1540:1040)
     }
+    // Keep the hard cover rigid. The flyleaf flexes as a continuous curve
+    // around the spine, with the left print on its reverse. The right print
+    // is already underneath, so it emerges at the rolling edge of the paper.
+    let endCurl=()=>{};
+    function curlFlyleaf(pack){
+      if(reduced.matches)return;
+      const first=pages[0],ink=pack.querySelector('.pr-inlay');
+      const paper=new Image();
+      if(first.pop?.base)paper.src=first.pop.base;
+      const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
+      if(!c)return;
+      const scale=Math.max(.2,Math.min(1,pack.clientWidth*Math.min(window.devicePixelRatio||1,2)/800));
+      canvas.width=Math.ceil(1840*scale);canvas.height=Math.ceil(1575*scale);
+      canvas.className='pr-flyleaf';canvas.setAttribute('aria-hidden','true');
+      c.setTransform(canvas.width/1840,0,0,canvas.height/1575,canvas.width/2,canvas.height/2);
+      pack.classList.add('pr-fanning');pack.append(canvas);ink.style.opacity='0';
+      const begin=performance.now(),px=first.frame?.x||0,py=first.frame?.y||0;
+      let raf=0,ready=false;
+      endCurl=()=>{
+        cancelAnimationFrame(raf);canvas.remove();canvas.width=1;
+        pack.classList.remove('pr-fanning');ink.style.opacity='';
+        endCurl=()=>{};
+      };
+      function render(now){
+        const t=Math.max(0,(now-begin-420)/1120);
+        if(t>=1||reduced.matches){endCurl();return}
+        if(t===0){
+          // Leave the stationary stock alone while the hard cover opens.
+          if(!ready&&paper.naturalWidth){
+            ready=true;
+            c.drawImage(paper,paper.naturalWidth/2,0,paper.naturalWidth/2,paper.naturalHeight,0,-525,800,1050);
+          }
+          raf=requestAnimationFrame(render);return;
+        }
+        // Ease in the print's bleed when the cover clears the spine.
+        ink.style.opacity=String(Math.min(1,t*7));
+        c.clearRect(-920,-788,1840,1576);
+        const p=t*t*(3-2*t),bend=Math.sin(p*Math.PI);
+        for(const sign of [-1,1]){
+          const edge=sign*800,shadow=c.createLinearGradient(0,0,edge,0);
+          const strength=bend*(.2+.12*sign*Math.cos(p*Math.PI));
+          shadow.addColorStop(0,'rgba(53,33,12,'+strength+')');shadow.addColorStop(1,'rgba(53,33,12,0)');
+          c.fillStyle=shadow;c.fillRect(0,-525,edge,1050);
+        }
+        // Integrate unit tangents so the arclength stays constant. Project
+        // each narrow strip independently, switching faces at the silhouette.
+        let x=0,z=0;
+        const step=12.5;
+        for(let u=0;u<800+px;u+=step){
+          const w=Math.min(step,800+px-u),r=Math.min(1,(u+w/2)/800);
+          const angle=Math.PI*p+1.38*bend*(r-.43);
+          const x1=x+w*Math.cos(angle),z1=z+w*Math.sin(angle);
+          const x0p=x/(1-z/5100),x1p=x1/(1-z1/5100),back=x1p<x0p;
+          const im=back?ink:paper,edge=back?px:0,height=back?1050+2*py:1050;
+          const depth=(z+z1)/2,k=1/(1-depth/5100);
+          const left=Math.min(x0p,x1p),top=-k*height/2-depth*.044;
+          const dw=Math.abs(x1p-x0p)+.65/scale;
+          if(back||u<800){
+            if(im.naturalWidth){
+              const sx=back?800+edge-u-w:800+u,ratio=im.naturalWidth/(1600+2*edge);
+              c.drawImage(im,sx*ratio,0,w*ratio,im.naturalHeight,left,top,dw,height*k);
+            }else{
+              c.fillStyle='#fbf3df';c.fillRect(left,top,dw,height*k);
+            }
+            if(u<800){
+              const light=bend*(.045+.085*Math.cos(2*angle-.55));
+              c.fillStyle=light>0?'rgba(255,249,221,'+light+')':'rgba(61,36,14,'+(-light)+')';
+              c.fillRect(left,-k*525-depth*.044,dw,1050*k);
+            }
+          }
+          x=x1;z=z1;
+        }
+        raf=requestAnimationFrame(render);
+      }
+      render(begin);
+    }
     function unseal() {
       if (timer || destroyed) return;
       fitPackage();
       front.classList.add('pr-opening');
+      if(bound)curlFlyleaf(el('open'));
       if(sound)startMusic();
       timer = setTimeout(()=>{
         timer=0;
-        front.hidden = true;
+        endCurl();front.hidden = true;
         book.hidden = false;
         presentation();
         root.scrollTop = 0;
         (scene.hidden?el('zoom'):scene).focus({preventScroll:true});
-      },reduced.matches ? 0 : bound?2180:letter?2260:1000);
+      },reduced.matches ? 0 : bound?1960:letter?2260:1000);
     }
     el('open').onclick = el('unseal').onclick = unseal;
     el('replay').onclick = () => {
@@ -1091,7 +1154,7 @@
     window.addEventListener('pagehide',stop);
     if(direct){if(packageArt)unseal();else{front.hidden=true;book.hidden=false;presentation(true)}}
     return () => {
-      destroyed = true;
+      destroyed = true;endCurl();
       release();
       window.removeEventListener('pagehide',stop);
       clearTimeout(timer);

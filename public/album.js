@@ -4,7 +4,7 @@ const J=Journal,IO=AlbumIO,$=id=>document.getElementById(id);
 const art=$('spread'),stage=$('stage'),wrap=$('wrap'),sheet=$('sheet'),body=$('sheetBody');
 let {W,H}=J;
 let sideKey='',mapIndex=0,previewMap=null,mapToken=0,renderToken=0;
-const clonePage=p=>({...p,anchors:p.anchors?.map(i=>({...i})),items:p.items.map(i=>({...i}))});
+const clonePage=p=>({...p,anchors:p.anchors?.map(i=>({...i})),otherAnchors:p.otherAnchors?.map(i=>({...i})),items:p.items.map(i=>({...i}))});
 const allPages=o=>[...o.pages,...Object.values(o.extras||{})];
 const coverKind=()=>album.packaging?.mode==='book'?'book':'letter';
 const letterMode=()=>coverKind()==='letter';
@@ -29,7 +29,7 @@ function reflow(p,sheet,layoutOnly=false){
   i.otherPose={x,y,w,h,r,size};Object.assign(i,pose)
  };
  p.items.forEach(swap);
- if(p.anchors){const prior=p.anchors;p.anchors=p.otherAnchors;p.otherAnchors=prior;p.shape=p.anchors?.filter(i=>i.slot).map(i=>i.slot).join('-')}
+ if(p.anchors||p.otherAnchors){const prior=p.anchors;p.anchors=p.otherAnchors;p.otherAnchors=prior;[p.shape,p.otherShape]=[p.otherShape,p.shape]}
  p.sheet=sheet;p.layingOut=layoutOnly&&!sheet;thumbs.delete(p)
 }
 const isMap=()=>sideKey==='map';
@@ -66,10 +66,16 @@ function coverBase(){return Wrapping.surface(album.packaging,album.pages[0].them
 function paintItems(c,p){for(const i of p.items)J.item(c,i,p)}
 function atlasParts(p,base){
  if(!base?.parts)return;
- const shape=base.parts.map(x=>x.slot).join('-');
- if(p.shape===shape&&p.anchors)return;
- const heading=p.anchors?.find(a=>a.role==='mapTitle')||{role:'mapTitle',type:'text',text:'走过的地方',x:p.sheet?492:393,y:p.sheet?140:166,w:p.sheet?480:626,h:p.sheet?65:94,size:p.sheet?43:64,r:0,color:'#214942',bold:true};
- p.anchors=[heading,...base.parts.map(({layer,...item})=>item)];p.shape=shape
+ const shape=(p.sheet?'sheet:':'book:')+base.parts.map(x=>x.slot).join('-');
+ if(p.shape===shape&&p.anchors?.length)return;
+ const titles=base.headings.map(title=>{
+  const prior=p.anchors?.find(a=>a.role===title.role);
+  if(!prior)return {...title};
+  const {text,color,fontId,size,literalInk}=prior;
+  return {...title,text,color,fontId,size,literalInk}
+ });
+ p.anchors=[...titles,...base.parts.map(({layer,...item})=>item)];p.shape=shape
+
 }
 function paintAtlas(c,p,base){
  if(!base?.parts)return;
@@ -102,9 +108,9 @@ function refreshEnds(){
  repaintCover();
  Wrapping.prepare(album.packaging).then(()=>{if(id===renderToken)repaintCover()}).catch(e=>toast(e.message));
  const map=++mapToken;
- if(!album.includeMap)return;
+ if(!album.includeMap){previewMap=null;return}
  const entries=locations(true);if(!entries.length)return;
- Atlas.render(entries,6*mapIndex,true,letterMode()).then(cv=>{
+ Atlas.render(entries,mapIndex,true,letterMode()).then(cv=>{
   if(map!==mapToken)return;
   previewMap=cv;const target=isMap()?art:document.createElement('canvas');target.width=cv.width;target.height=cv.height;
   const c=target.getContext('2d');c.drawImage(cv,0,0);paintAtlas(c,extraPage('map'+mapIndex),cv);paintItems(c,extraPage('map'+mapIndex));showTiny('mapPage',target)
@@ -119,8 +125,8 @@ function endPage(key){
 $('coverPage').onclick=()=>endPage('cover');
 $('mapPage').onclick=()=>{
  previewMap=null;
- const count=Math.ceil(locations().length/6);
- if(isMap()&&count>1)mapIndex=(mapIndex+1)%count;
+ const count=Atlas.pages(locations().length,letterMode()).length;
+ mapIndex=isMap()&&count>1?(mapIndex+1)%count:0;
  endPage('map')
 };
 $('clearPage').onclick=()=>ask('清空本页？',isCover()?'清除当前包装的题字、贴纸和笔迹，保留包装样式。可撤销。':isMap()?'清除装饰并恢复初始排版和题字，保留照片足迹。可撤销。':'将清除本页的照片、文字、笔迹和关联足迹。可以撤销。',()=>change(()=>{
@@ -321,7 +327,11 @@ async function paperPieces(arr){
 }
 async function makeTemplate(key){
  if(key.includes('/')||key.includes(':'))return Edition.template(key,blank,paperPieces);
- if(key==='daily-book')return structuredClone(seaside);
+ if(key==='daily-book'){
+  const book=structuredClone(seaside);
+  book.pages[0].keepTemplate=true;
+  return book
+ }
  const snowy=key.startsWith('winter'),letter=key.endsWith('letter');
  const title=templateChoices.find(t=>t[0]===key)[2];
  const p={...blank(0,snowy?0:1),plain:false,sheet:letter,title,date:snowy?'2026-12-24':'2026-04-12'};
@@ -454,7 +464,8 @@ function edit(i){
  if(!i)return;
  if(i.type==='atlas'){
   if(i.slot==='map')return viewAtlas();
-  const item=locations()[mapIndex*6+Number(i.slot.replace(/\D/g,''))];
+  const list=locations(),range=Atlas.pages(list.length,letterMode())[mapIndex];
+  const item=range&&list[range.start+Number(i.slot.replace(/\D/g,''))];
   if(item)locationEditor(item.original);return
  }
  if(i.type==='photo')photoEditor(i);if(i.type==='cut'){if(i.scenery)chooseScene(i);else if(i.asset)toast(i.name+' · 拖动贴纸或用右下角缩放');else cut(i.demoCut?media('travel'):i.src,i)}
@@ -559,15 +570,15 @@ function go(n){
 }
 function thumb(src,alt){const im=new Image();im.src=src;im.alt=alt;im.draggable=false;return im}
 function refresh(all=false){
- for(const page of album.pages)if(page.firstLayout&&(page.items.length||!page.plain||page.titleEdited))delete page.firstLayout;
  for(const p of album.pages)reflow(p,letterMode(),p.layingOut&&letterMode());
  for(const [key,p] of Object.entries(album.extras||{}))if(key.startsWith('map'))reflow(p,letterMode(),p.layingOut&&letterMode());
  const count=locations().length;
  if(!count)album.includeMap=false;
  if(!album.includeMap&&isMap())sideKey='';
- mapIndex=Math.min(mapIndex,Math.max(0,Math.ceil(count/6)-1));
+ const mapPages=Atlas.pages(count,letterMode()).length;
+ mapIndex=Math.min(mapIndex,Math.max(0,mapPages-1));
  $('mapPage').hidden=!album.includeMap;
- $('mapPage').querySelector('span').textContent=count>6?'地图 '+(mapIndex+1)+'/'+Math.ceil(count/6):'地图';
+ $('mapPage').querySelector('span').textContent=mapPages>1?'地图 '+(mapIndex+1)+'/'+mapPages:'地图';
  for(const [id,key]of [['coverPage','cover'],['mapPage','map']]){
   $(id).classList.toggle('on',sideKey===key);$(id).setAttribute('aria-current',sideKey===key?'page':'false')
  }
@@ -580,7 +591,8 @@ function refresh(all=false){
  $('deletePage').setAttribute('aria-label',$('deletePage').title);
  $('deletePage').querySelector('span').textContent='删除本页';
  $('undo').disabled=!history.length;$('redo').disabled=!future.length;$('name').textContent=page().title||'添加标题';
- $('count').textContent=(at+1)+' / '+album.pages.length;
+ $('count').textContent=isMap()?(mapIndex+1)+' / '+mapPages:(at+1)+' / '+album.pages.length;
+ $('mapPage').setAttribute('aria-label',mapPages>1?'足迹地图，第 '+(mapIndex+1)+' 张，共 '+mapPages+' 张，点击'+(isMap()?'翻页':'打开'):'足迹地图');
  $('rule').textContent=rules[page().layout];$('tune').textContent=songName();$('song').title='选择配乐 · '+songName();$('listen').disabled=album.song==='none';
  $('save').querySelector('span').textContent=!dirty&&savedId?'已保存':'保存草稿';
  $('hint').textContent=album.pages.length>1?'从空白页边左右滑动翻页，也可以点下方缩略图':page().items.some(i=>i.personal||i.demoCut)?'点人物可换照片，贴纸和便签可以拖出页边':'拖动调整位置，双击编辑照片或文字';
@@ -588,7 +600,7 @@ function refresh(all=false){
  const a=$('roll');a.replaceChildren();const items=photos(),starter=untouched(page());
  $('atlas').replaceChildren(icon('map'),document.createTextNode('地点与足迹地图'+(locations().length?' · '+locations().length:'')));
  $('photoLabel').textContent=starter?'示例照片':'本页照片';$('number').textContent=items.length+' / '+photoLimit(page());
- $('intro').textContent=starter?'可多选，首次上传替换示例照片':'可多选，本页可放 '+photoLimit(page())+' 张，超出自动分页';
+ $('intro').textContent=starter?'首次上传只放入你的照片，可撤销恢复示例':'可多选，本页可放 '+photoLimit(page())+' 张，超出自动分页';
  items.forEach((i,n)=>{
   const b=button('',()=>{pick(i);if(zoom>1)stage.scrollTo(i.x/W*wrap.offsetWidth-stage.clientWidth/2,i.y/H*wrap.offsetHeight-stage.clientHeight/2)},'',null,'选择照片 '+(n+1));
   b.dataset.photo=n;b.append(thumb(i.src,i.caption||'照片'),el('b','',String(n+1).padStart(2,'0')));a.append(b);
@@ -605,8 +617,8 @@ function refresh(all=false){
  J.trim(allPages(album));draw();pick(selected);myCuts();refreshEnds();
 }
 function insert(i){if(sideKey||page().sheet)bound(i);change(()=>{page().items.push(i);selected=i})}
-function makePhoto(a,caption=''){return {type:'photo',src:a.src,w0:a.w,h0:a.h,zoom:1,fx:.5,fy:.5,caption,frame:'white'}}
-function blank(n,theme=0){return {firstLayout:true,title:'',date:J.today(),theme,layout:0,items:[],plain:true}}
+function makePhoto(a,caption=''){return {type:'photo',src:a.src,w0:a.w,h0:a.h,zoom:1,fx:.5,fy:.5,caption,frame:'white',tape:'none'}}
+function blank(n,theme=0){return {title:'',date:J.today(),theme,layout:0,items:[],plain:true}}
 const scenes=new Map();
 // A paper edge and white backing, rendered from the original built-in paintings.
 async function landscape(k){
@@ -626,7 +638,7 @@ async function landscape(k){
  await J.load(a.src);scenes.set(k,a);return a
 }
 let poster,sample;
-function stagePortrait(p,sticker,source){
+function stagePortrait(p,sticker){
  const s=Math.min(535/sticker.w,506/sticker.h);
  const tall=sticker.h>sticker.w*1.2;
  const paper={...poster,type:'cut',x:405,y:492,w:663,h:462,r:-4,exampleBase:true};
@@ -638,7 +650,7 @@ function stagePortrait(p,sticker,source){
  if(ticket)Object.assign(ticket,{x:361,y:850,w:453,h:155,r:4});
  const flower=p.items.find(i=>i.kind==='flower'&&i.auto);
  if(flower)Object.assign(flower,{x:657,y:851,w:129,h:181});
- if(source)sticker.demoCut=true;else sticker.personal=true;
+ sticker.demoCut=true;
  p.items.push(sticker)
 }
 async function example(){
@@ -652,7 +664,7 @@ async function example(){
  J.layout(p);
  p.items.splice(p.items.findIndex(i=>i.type==='photo'),1);
 
- stagePortrait(p,{...sample,type:'cut'},true);
+ stagePortrait(p,{...sample,type:'cut'});
  // Leave the illustrated coastline visible when the cut-out rises.
  const traveller=p.items.find(i=>i.demoCut);
  Object.assign(traveller,{w:259,h:402,x:239,y:528,r:-3});
@@ -688,7 +700,7 @@ async function example(){
 // Only a completely untouched starter may be converted on its first upload.
 function untouched(p){
  const template=seaside?.pages[0];
- if(!p.demo||!template||p.sheet||p.titleEdited||p.paperId||p.items.length!==template.items.length)return false;
+ if(!p.demo||p.keepTemplate||!template||p.sheet||p.titleEdited||p.paperId||p.items.length!==template.items.length)return false;
  if(['theme','layout','title','date'].some(k=>p[k]!==template[k]))return false;
  return p.items.every((i,n)=>{
   const ref=template.items[n];
@@ -712,30 +724,18 @@ async function addImages(files,replace=null){
     for(const a of loaded)J.appendPhoto(p,{...makePhoto(a),fitPhoto:true},W,H,true);
     selected=p.items.at(-1);return
    }
-   let first=untouched(p);
-   if(first){
-    const personal=p.items.some(i=>i.personal);
-    p.items=p.items.filter(i=>(i.type!=='photo'||i.userPhoto)&&!i.demoCut&&(personal||!i.exampleBase));p.demo=false;
-    if(!p.titleEdited&&p.title==='海边的那一天')p.title='我们的这一天';
-    if(!p.titleEdited&&p.date==='2026-08-16')p.date=J.today();
-    const t=p.items.find(i=>i.kind==='ticket'&&i.auto);if(t?.text==='海岸慢车')t.text='时光纪念券';
-    const note=p.items.find(i=>i.primary);if(note?.text==='还记得那天的海风吗？\n下次，还要一起去看海。')note.text='和你在一起的日子，\n值得好好收藏。'
-   }
+   // Only the pristine startup example is disposable. Never rebuild the
+   // page's decorations here, including on empty and overflow pages.
+   if(untouched(p))clearExample(p);
    let pos=0;
    while(pos<loaded.length){
     if(photos(p).length>=photoLimit(p)){
      const next=blankLike(p);next.layout=p.layout;album.pages.splice(++at,0,next);p=next;
-     first=false
     }
     const batch=loaded.slice(pos,pos+photoLimit(p)-photos(p).length);
-    if(first||(p.firstLayout&&!p.items.length&&p.plain&&!p.sheet)){
-     for(const a of batch)p.items.push({...makePhoto(a),fitPhoto:true,userPhoto:true});
-     arrange(p);
-    }else{
-     for(const a of batch)J.appendPhoto(p,{...makePhoto(a),fitPhoto:true,userPhoto:true},W,H,false);
-     selected=p.items.at(-1)
-    }
-    pos+=batch.length;first=false
+    for(const a of batch)J.appendPhoto(p,{...makePhoto(a),fitPhoto:true,userPhoto:true},W,H,false);
+    selected=p.items.at(-1);
+    pos+=batch.length
    }
   });
   switchTab('photo');if(at!==start)setZoom(1);
@@ -836,7 +836,7 @@ $('endPen').onclick=()=>switchTab('photo');
 function locate(e){const r=wrap.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
 function hit(x,y){
  return [...(page().anchors||[]),...page().items].findLast(i=>{const a=i.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a),u=x-i.x,v=y-i.y;
-  return Math.abs(u*c+v*s)<=i.w/2&&Math.abs(-u*s+v*c)<=i.h/2+((i.type==='photo'&&i.tape!=='none')?16:0)})
+  return Math.abs(u*c+v*s)<=i.w/2&&Math.abs(-u*s+v*c)<=i.h/2+((i.type==='photo'&&i.tape&&i.tape!=='none')?16:0)})
 }
 function start(e){
  finishTurn?.();
@@ -1064,7 +1064,7 @@ function writeEditor(i,add=false,forced=''){
   if(i.type==='text'){
    draft.literalInk=!!value;
    if(!value&&i.role==='coverTitle')draft.color=Wrapping.layout(album.packaging,album.pages[0].theme).title.color;
-   if(!value&&i.role==='mapTitle')draft.color='#214942'
+   if(!value&&['mapTitle','logTitle'].includes(i.role))draft.color='#214942'
   }
   preview()
  });
@@ -1100,7 +1100,7 @@ function slipShelf(){
 $('addNote').onclick=()=>newSlip(6);
 $('addText').onclick=()=>writeEditor({type:'text',x:473,y:528,w:532,h:134,size:53,r:-4,text:'',color:'#184f49'},true);
 function photoEditor(i){
- const v={...i},canvas=J.layer(635,393).canvas;canvas.id='cropView';const c=canvas.getContext('2d');
+ const v={...i,tape:i.tape||'none'},canvas=J.layer(635,393).canvas;canvas.id='cropView';const c=canvas.getContext('2d');
  const a=field('照片下的小字',i.caption,20);
  const preview=()=>{
   const d=J.photoRect(v),s=Math.min(635/d.w,393/d.h);canvas.width=Math.max(1,Math.round(d.w*s));canvas.height=Math.max(1,Math.round(d.h*s));
@@ -1258,12 +1258,12 @@ async function library(){
  }catch(e){body.append(fine(e.message))}
 }
 $('library').onclick=library;
-function clearExample(){
- const p=page();if(!p.demo)return;
- p.demo=false;p.items=p.items.filter(i=>i.type!=='photo'&&!i.demoCut&&!i.exampleBase);
- if(!p.titleEdited){p.title='我们的这一天';p.date=J.today()}
- const ticket=p.items.find(i=>i.kind==='ticket'&&i.auto);if(ticket)ticket.text='时光纪念券';
- const note=p.items.find(i=>i.primary);if(note?.text.includes('那天的海风'))note.text='和你在一起的日子，\n值得好好收藏。'
+// Call only after untouched() matched every sample item. Keep the page
+// and its heading settings so undo can restore the exact starter in one step.
+function clearExample(p){
+ p.items=[];p.demo=false;
+ p.title='我们的这一天';p.date=J.today();
+ delete p.ticketText
 }
 function pasteCut(item,original,fromFile=false,replacePerson=false){
  const p=page(),replacing=original&&p.items.includes(original);
@@ -1279,9 +1279,8 @@ function pasteCut(item,original,fromFile=false,replacePerson=false){
   const m=replacePerson?Math.min(535/width,506/height):Math.min(original.w/width,original.h/height);
   Object.assign(a,{x:replacePerson&&height<1.2*width?402:original.x,y:original.y,w:width*m,h:height*m,r:original.r})}
  change(()=>{
-  if(primary){clearExample();reflow(p,false,true);J.layout(p);p.items=p.items.filter(i=>i.kind!=='boat'||!i.auto)}
+  if(primary)clearExample(p);
   if(replacing)p.items.splice(p.items.indexOf(original),1,a);
-  else if(primary)stagePortrait(p,a);
   else p.items.push(a);
   selected=a;
   if(!item.builtin){album.cuts=album.cuts||[];if(!album.cuts.some(i=>i.src===item.src))album.cuts.push({src:item.src,w:width,h:height})}
@@ -1327,7 +1326,7 @@ function chooseCut(){
  for(const i of photos()){
   const b=button('',()=>cut(i.src,i),'',null,'剪这张照片');b.append(thumb(i.src,''));a.append(b)
  }
- modal('选一张照片',button('上传照片剪贴',()=>$('cutter').click(),'main','upload'),fine(untouched(page())?'上传后只放入剪好的贴纸，替换示例照片。也可以选一张示例试剪。':'新上传的照片只保留剪出的部分。选本页照片剪贴会替换原图，可以撤销。'),a)
+ modal('选一张照片',button('上传照片剪贴',()=>$('cutter').click(),'main','upload'),fine(untouched(page())?'首次上传只放入剪好的贴纸，可撤销恢复示例。也可以选一张示例试剪。':'新上传的照片只保留剪出的部分。选本页照片剪贴会替换原图，可以撤销。'),a)
 }
 $('cut').onclick=chooseCut;
 $('person').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!selected)return;try{const a=await IO.photo(f);cut(a.src,selected,false,true)}catch(err){toast(err.message)}};
@@ -1359,7 +1358,7 @@ function locations(crop=false,all=false){
  const entries=[];
  album.pages.forEach((p,n)=>p.items.forEach(i=>{
   if(!i.src||i.scenery||i.builtin||i.asset||(!all&&!i.place&&!i.detail&&i.lat==null))return;
-  entries.push({...i,src:crop?(i.mirror?J.asSeen(i):i.type==='photo'?J.cropResult(i,800):i.src):i.src,pageNo:n+1,original:i})
+  entries.push({...i,photoSource:crop?()=>i.mirror?J.asSeen(i):i.type==='photo'?J.cropResult(i,800):i.src:null,pageNo:n+1,original:i})
  }));
  return entries
 }
@@ -1385,8 +1384,13 @@ function viewAtlas(){
   const txt=el('span','grow');txt.append(el('b','',i.place||'添加地点与故事'),el('small','',i.detail||'第 '+i.pageNo+' 页'));
   b.append(thumb(i.src,''),txt,icon('rename'));list.append(b)
  });
- for(let n=0;n<mapped.length;n+=6){
-  const slot=el('div');preview.append(slot);Atlas.render(mapped,n).then(cv=>{slot.append(cv)}).catch(()=>slot.textContent='地图未能打开，请重新选择照片。')
+ const sheetMode=letterMode(),plan=Atlas.pages(mapped.length,sheetMode);
+ for(let n=0;n<plan.length;n++){
+  const slot=el('div');preview.append(slot);Atlas.render(mapped,n,true,sheetMode).then(cv=>{
+   const sheet=album.extras?.['map'+n]||{sheet:sheetMode,theme:0,items:[]};
+   const c=cv.getContext('2d');paintAtlas(c,{...sheet},cv);paintItems(c,sheet);
+   delete cv.parts;delete cv.headings;slot.append(cv)
+  }).catch(()=>slot.textContent='地图未能打开，请重新选择照片。')
  }
 }
 $('atlas').onclick=viewAtlas;
@@ -1418,9 +1422,10 @@ async function getData(){
   }))};
  if(album.includeMap){
   const list=locations(true);
-  for(let offset=0;offset<list.length;offset+=6){
+  const plan=Atlas.pages(list.length,letterMode());
+  for(let offset=0;offset<plan.length;offset++){
    const cv=await Atlas.render(list,offset,true,letterMode());
-   const overlays=extraPage('map'+offset/6),c=cv.getContext('2d');atlasParts(overlays,cv);const pop=J.pop({...overlays,mapBase:cv},offset/6);paintAtlas(c,overlays,cv);paintItems(c,overlays);
+   const overlays=extraPage('map'+offset),c=cv.getContext('2d');atlasParts(overlays,cv);const pop=J.pop({...overlays,mapBase:cv},offset);paintAtlas(c,overlays,cv);paintItems(c,overlays);
    book.pages.push({type:'map',pop,sheet:letterMode(),image:cv.toDataURL('image/webp',.87),photos:[]})
   }
  }

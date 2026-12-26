@@ -589,7 +589,7 @@ function pop(p,n){
   const c=layer(w*density,h*density);c.scale(c.canvas.width/w,c.canvas.height/h);
   item(c,{...i,x:w/2,y:h/2,r:0},p);
   const src=glyph?c.canvas.toDataURL('image/png'):c.canvas.toDataURL('image/webp',written ? .96 : .86);c.canvas.width=0;
-  return {src,x:i.x,y:i.y,w,h,r:i.r,type:i.scenery?'scenery':i.type}
+  return {src,x:i.x,y:i.y,w,h,r:i.r,type:i.scenery?'scenery':p.mapBase&&glyph&&['mapTitle','logTitle'].includes(i.role)?'title':i.type}
  });
  if(!p.plain&&!p.mapBase){
   const box=Edition.box(p);

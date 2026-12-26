@@ -857,7 +857,7 @@ function mount(target,options,theme,onChange){
    if(o.mode!==mode)onChange({mode});else target.onSurface(false)
  },'wrapMode',mode));
  for(const [kind,name] of [['cover','书皮'],['envelope','信封'],['paper','纸张'],['seal','火漆']]){
-  tabs.append(button(name,()=>{if(kind!=='paper')category=kind;target.onSurface(kind==='paper')},'wrapKind',kind))
+  tabs.append(button(name,()=>{if(kind==='envelope'||kind==='seal')category=kind;target.onSurface(kind==='paper')},'wrapKind',kind))
  }
  root.append(modes,tabs,grid);target.replaceChildren(root);
  const update=(opts,num)=>{
